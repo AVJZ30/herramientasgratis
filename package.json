@@ -1,0 +1,8 @@
+{
+  "name": "herramientasgratis",
+  "private": true,
+  "version": "1.0.0",
+  "dependencies": {
+    "@netlify/blobs": "^11.0.0"
+  }
+}
