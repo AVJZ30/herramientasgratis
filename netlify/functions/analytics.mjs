@@ -12,7 +12,7 @@ const listKeys = async (store, prefix) => {
 export default async function handler(request) {
   if (request.method !== "GET" && request.method !== "POST") return response({error:"Método no permitido"},405);
   try {
-    const store = getStore("herramientas-analytics");
+    const store = getStore({name:"herramientas-analytics", consistency:"strong"});
     if (request.method === "POST") {
       if ((Number(request.headers.get("content-length")) || 0) > 2048) return response({error:"Solicitud demasiado grande"},413);
       const body = await request.json();
@@ -25,21 +25,21 @@ export default async function handler(request) {
       }
       return response({ok:true});
     }
-    const [bingo,compress,pdf,notes,presence] = await Promise.all([
-      listKeys(store,"used/bingo/"),listKeys(store,"used/compress/"),
-      listKeys(store,"used/pdf/"),listKeys(store,"used/notas-ug/"),listKeys(store,"presence/")
-    ]);
+    const activeOnly = new URL(request.url).searchParams.get("scope") === "active";
+    const presence = await listKeys(store,"presence/");
     // Evitar afirmar cifras parciales si el número de visitantes supera el límite de lectura.
     let active = null;
     if (presence.length <= 2000) {
       let count=0;
       for (let i=0; i<presence.length; i+=40) {
         const values=await Promise.all(presence.slice(i,i+40).map(key=>store.get(key)));
-        count+=values.filter(value=>value && Number(value)>=Date.now()-5*60*1000).length;
+        count+=values.filter(value=>value && Number(value)>=Date.now()-10000).length;
       }
       active=count;
     }
-    return response({toolUsers:{bingo:bingo.length,compress:compress.length,pdf:pdf.length,"notas-ug":notes.length},active,windowMinutes:5});
+    if (activeOnly) return response({active});
+    const [bingo,compress,pdf,notes] = await Promise.all(TOOLS.map(tool=>listKeys(store,"used/"+tool+"/")));
+    return response({toolUsers:{bingo:bingo.length,compress:compress.length,pdf:pdf.length,"notas-ug":notes.length},active,windowSeconds:10});
   } catch (error) {
     console.error("Analytics unavailable",error);
     return response({error:"Estadísticas no disponibles temporalmente"},503);
