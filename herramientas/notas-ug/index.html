@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html data-tool="notas-ug" lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0b0914"><meta name="description" content="Calculadora gratuita UG: promedio del parcial (33/33/34), promedio total de materia y promedio general del semestre por número de materias.">
 <title>Calculadora de notas UG | Herramientas gratuitas</title>
 <style>
@@ -52,4 +52,4 @@ $('clearSemester').addEventListener('click',()=>{select.value='';drawCourses()})
 $('copy').addEventListener('click',async()=>{const p=read($('f')),q=read($('p')),e=read($('e')),a=read($('m1')),b=read($('m2')),grades=[...$('courses').querySelectorAll('.course-grade')].map(read),number=Number(select.value)||0,partial=[p,q,e].every(valid)?fmt(p*.33+q*.33+e*.34):'Incompleto',materia=valid(a)&&valid(b)?fmt((a+b)/2):'Incompleto',semester=number&&grades.length===number&&grades.every(valid)?fmt(grades.reduce((x,y)=>x+y,0)/number):'Incompleto',message='Calculadora UG\nPromedio del parcial: '+partial+'\nPromedio total de la materia: '+materia+'\nPromedio general del semestre: '+semester;try{await navigator.clipboard.writeText(message);$('copy').textContent='✓ Copiado';setTimeout(()=>$('copy').textContent='Copiar mis resultados',1800)}catch(error){$('copy').textContent='No se pudo copiar';setTimeout(()=>$('copy').textContent='Copiar mis resultados',1800)}});
 updatePartial();updateSubject();updateSemester();
 })();
-</script></body></html>
+</script><script defer src="../../assets/usage.js"></script></body></html>
