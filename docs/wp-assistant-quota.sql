@@ -22,3 +22,4 @@ begin
 end; $$;
 revoke all on function public.wp_tool_ai_allow(uuid) from public, anon, authenticated;
 grant execute on function public.wp_tool_ai_allow(uuid) to service_role;
+grant usage on schema public to service_role;
