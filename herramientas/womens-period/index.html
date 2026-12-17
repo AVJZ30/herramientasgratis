@@ -852,7 +852,7 @@ function quickHTML(){
  const profiles=quickProfiles(), entries=Object.keys(profiles).filter(id=>users.some(u=>u.id===id));
  if(!entries.length)return '';
  const opts=entries.map(id=>{const u=users.find(x=>x.id===id);return `<option value="${esc(id)}">@${esc(u.username)}</option>`}).join('');
- return `<div class="quick-card"><h3>🔐 Inicio de sesión rápido</h3><p class="muted">Accede con tu PIN de 6 dígitos, mientras esta sesión permanezca abierta.</p><form id="quick-login-form"><label for="quick-account">Cuenta guardada</label><select id="quick-account">${opts}</select><label for="quick-login-pin">PIN personal</label><div class="quick-row"><input type="password" id="quick-login-pin" inputmode="numeric" autocomplete="off" pattern="[0-9]{6}" maxlength="6" minlength="6" required placeholder="••••••"><button class="btn sm" type="submit">Entrar con PIN</button></div><div class="quick-error" id="quick-login-error" role="status"></div></form><p class="quick-muted">El PIN permanece en este dispositivo. Si cierras el navegador, deberás iniciar sesión con contraseña.</p></div>`;
+ return `<div class="quick-card"><h3>🔐 Inicio de sesión rápido</h3><p class="muted">Desbloquea esta sesión abierta con tu PIN local de 6 dígitos. Es diferente de tu PIN de acceso a la cuenta.</p><form id="quick-login-form"><label for="quick-account">Cuenta guardada</label><select id="quick-account">${opts}</select><label for="quick-login-pin">PIN personal</label><div class="quick-row"><input type="password" id="quick-login-pin" inputmode="numeric" autocomplete="off" pattern="[0-9]{6}" maxlength="6" minlength="6" required placeholder="••••••"><button class="btn sm" type="submit">Entrar con PIN</button></div><div class="quick-error" id="quick-login-error" role="status"></div></form><p class="quick-muted">El PIN permanece en este dispositivo. Si cierras el navegador, deberás iniciar sesión con contraseña.</p></div>`;
 }
 function bindQuickLogin(){const f=$('#quick-login-form');if(!f)return;f.onsubmit=async e=>{
  e.preventDefault();const id=$('#quick-account').value,pin=$('#quick-login-pin').value,err=$('#quick-login-error');
@@ -876,24 +876,44 @@ function deviceCountry(){
 }
 function isInstalledPWA(){return window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}
 function accessHeader(){return '<div class="hero"><div class="blob b1"></div><div class="blob b2"></div><img src="/herramientas/womens-period/favicon/app-icon.svg" alt="Logo de Women’s Period" width="64" height="64" style="position:relative;z-index:1;border-radius:16px;margin-bottom:12px;object-fit:contain"><h1>Women’s Period</h1><p>Calendario menstrual, diario, comunidad y asistente de bienestar.</p></div>'}
+let pinEnrolled=false,pinSkip=false;
+async function pinRequest(action,body={},authenticated=false){
+ const headers={'Content-Type':'application/json'};
+ if(authenticated){const {data,error}=await sb.auth.getSession();if(error||!data.session)throw Error('Tu sesión expiró.');headers.Authorization='Bearer '+data.session.access_token;}
+ const response=await fetch('/.netlify/functions/womens-period-pin',{method:'POST',headers,body:JSON.stringify({action,...body}),cache:'no-store'});
+ const data=await response.json().catch(()=>null);
+ if(!response.ok||!data)throw Error(data?.error||'No se pudo conectar con tu cuenta. Intenta nuevamente.');
+ return data;
+}
+async function openPinSession(result){
+ const {data,error}=await sb.auth.setSession(result.session);if(error||!data.user)throw Error('No se pudo abrir tu sesión. Vuelve a ingresar con tu PIN.');
+ pinEnrolled=true;pinSkip=false;await bootCloud(data.user);
+}
 function showAuth(address=ToolsAccess.getEmail()){
  $('#app').classList.add('hide');const a=$('#auth');a.classList.remove('hide');
- a.innerHTML=accessHeader()+`<div class="authbox"><div class="card"><a href="../../" class="lk">← Herramientas Gratis</a><h2 style="margin-top:1rem">Entra con tu correo</h2><p class="muted">Tanto si es tu primera vez como si ya tienes un perfil, puedes acceder únicamente con tu correo. Sin contraseña ni códigos; si tu sesión sigue guardada en este navegador, tus datos se cargarán automáticamente.</p>
- <form id="email-access"><label for="access-email">Correo electrónico</label><input id="access-email" name="email" type="email" autocomplete="email" maxlength="254" required placeholder="tu@correo.com"><button class="btn" style="width:100%;margin-top:1rem" type="submit">Continuar</button><div id="access-error" class="err" role="alert"></div></form>
- <p class="note">Tu correo no se publica. Por tu privacidad, el historial solo se recupera desde una sesión privada existente, no escribiendo el correo en otro dispositivo.</p></div></div>`;
- const email=$('#access-email');email.value=address||'';
- const form=$('#email-access'),error=$('#access-error');
+ a.innerHTML=accessHeader()+`<div class="authbox"><div class="card"><a href="../../" class="lk">← Herramientas Gratis</a><h2 style="margin-top:1rem">Accede con tu correo</h2><p class="muted">Ingresa tu correo y PIN. Tu perfil y progreso se cargarán desde cualquier navegador o dispositivo.</p>
+ <form id="email-access"><label for="access-email">Correo electrónico</label><input id="access-email" type="email" autocomplete="email" maxlength="254" required placeholder="tu@correo.com"><label for="access-pin">PIN</label><input id="access-pin" type="password" inputmode="numeric" autocomplete="current-password" pattern="[0-9]{8,12}" maxlength="12" placeholder="Tu PIN"><p class="note">¿Primera vez? Deja el PIN vacío y pulsa Continuar para completar tu perfil y crear tu PIN.</p><button class="btn" style="width:100%;margin-top:1rem" type="submit">Continuar</button><div id="access-error" class="err" role="alert"></div></form>
+ <p class="note">No te enviaremos correos ni códigos. Si tenías un perfil anterior, activa tu PIN desde el dispositivo donde aún tengas la sesión abierta.</p></div></div>`;
+ const email=$('#access-email');email.value=address||'';const form=$('#email-access'),error=$('#access-error');
  form.onsubmit=async e=>{
   e.preventDefault();if(!form.reportValidity())return;
-  const button=form.querySelector('button'),address=email.value.trim().toLowerCase();button.disabled=true;error.textContent='';
+  const button=form.querySelector('button'),address=email.value.trim().toLowerCase(),pin=$('#access-pin').value;button.disabled=true;error.textContent='';
   try{
    const {data:current,error:sessionError}=await sb.auth.getSession();if(sessionError)throw sessionError;
-   const user=current.session?.user;
-   if(user){const saved=(user.user_metadata?.contact_email||user.email||'').toLowerCase();if(saved&&saved!==address)throw Error('Ya hay una sesión privada activa con otro correo en este navegador.');await bootCloud(user);return}
-   showProfileAccess(address);
+   if(current.session?.user){await bootCloud(current.session.user);return}
+   if(!pin){showProfileAccess(address);return}
+   await openPinSession(await pinRequest('login',{email:address,pin}));
   }catch(err){error.textContent=err?.message||'No se pudo continuar. Inténtalo nuevamente.'}
   finally{button.disabled=false}
  };
+}
+function showPinEnrollment(user){
+ const a=$('#auth');$('#app').classList.add('hide');a.classList.remove('hide');
+ a.innerHTML=accessHeader()+`<div class="authbox"><div class="card"><h2>Protege tu historial con un PIN</h2><p class="muted">Tu perfil ya existe. Crea un PIN para acceder a tus registros desde cualquier dispositivo. No se borrará tu progreso.</p><form id="enroll-pin"><label for="enroll-email">Correo electrónico</label><input id="enroll-email" type="email" autocomplete="email" maxlength="254" required><label for="enroll-new">Crea tu PIN</label><input id="enroll-new" type="password" inputmode="numeric" autocomplete="new-password" pattern="[0-9]{8,12}" maxlength="12" required><label for="enroll-confirm">Confirma tu PIN</label><input id="enroll-confirm" type="password" inputmode="numeric" autocomplete="new-password" pattern="[0-9]{8,12}" maxlength="12" required><p class="note">Con este PIN de 8 a 12 dígitos vas a iniciar sesión. Guárdalo bien: no enviamos correos de recuperación.</p><div id="enroll-error" class="err" role="alert"></div><button class="btn" style="width:100%" type="submit">Activar PIN y continuar</button></form><button class="btn ghost sm" id="enroll-skip" style="width:100%;margin-top:12px">Continuar en este dispositivo</button></div></div>`;
+ const mail=$('#enroll-email');mail.value=(user.is_anonymous?user.user_metadata?.contact_email:user.email)||ToolsAccess.getEmail()||'';if(mail.value)mail.readOnly=true;
+ $('#enroll-skip').onclick=()=>{pinSkip=true;bootCloud(user)};
+ const form=$('#enroll-pin'),err=$('#enroll-error');
+ form.onsubmit=async e=>{e.preventDefault();if(!form.reportValidity())return;const pin=$('#enroll-new').value;if(pin!==$('#enroll-confirm').value){err.textContent='Los PIN no coinciden.';return}const btn=form.querySelector('button');btn.disabled=true;$('#enroll-skip').disabled=true;err.textContent='';try{await openPinSession(await pinRequest('enroll',{email:mail.value.trim().toLowerCase(),pin},true))}catch(ex){err.textContent=ex.message}finally{btn.disabled=false;const skip=$('#enroll-skip');if(skip)skip.disabled=false}};
 }
 function showProfileAccess(address,existingUser=null){
  const a=$('#auth');$('#app').classList.add('hide');a.classList.remove('hide');
@@ -903,6 +923,7 @@ function showProfileAccess(address,existingUser=null){
  <label for="country">País</label><select id="country" required>${countryOptions(deviceCountry())}</select>
  <label for="reglang">Idioma</label><select id="reglang" required>${langOptions()}</select>
  <label for="un">Nombre de usuario único</label><input id="un" required minlength="3" maxlength="20" pattern="[a-z0-9_]{3,20}" autocapitalize="off" spellcheck="false" autocomplete="username" aria-describedby="username-status" placeholder="tu_usuario"><div id="username-status" class="username-check" role="status" aria-live="polite">3 a 20 letras, números o guion bajo.</div>
+ <label for="new-account-pin">Crea tu PIN</label><input id="new-account-pin" type="password" inputmode="numeric" autocomplete="new-password" pattern="[0-9]{8,12}" maxlength="12" required placeholder="8 a 12 dígitos"><label for="confirm-account-pin">Confirma tu PIN</label><input id="confirm-account-pin" type="password" inputmode="numeric" autocomplete="new-password" pattern="[0-9]{8,12}" maxlength="12" required><p class="note">Con este PIN vas a iniciar sesión desde cualquier dispositivo. Evita secuencias y repeticiones. Guárdalo bien: no se enviarán correos de recuperación.</p>
  <label class="chk" style="margin-top:1rem"><input type="checkbox" id="tc" required><span>Acepto los <a href="#" class="lk" data-legal="terms">Términos y condiciones</a> y la <a href="#" class="lk" data-legal="privacy">Política de privacidad</a>.</span></label>
  <p class="note">Tu nombre es privado por defecto. Solo tu nombre de usuario es visible en la comunidad.</p>
  <div class="err" id="profile-error" role="alert"></div><button class="btn" type="submit" style="width:100%;margin-top:.7rem">Acceder</button>
@@ -928,18 +949,13 @@ function showProfileAccess(address,existingUser=null){
   working=true;const button=form.querySelector('button[type=submit]');button.disabled=true;back.disabled=true;button.textContent='Preparando tu perfil…';err.textContent='';
   try{
    const {data:available,error:checkError}=await sb.rpc('wp_username_available',{candidate:userName});if(checkError)throw Error('No se pudo verificar el nombre de usuario. Inténtalo nuevamente.');if(!available)throw Error('Ese nombre de usuario ya está ocupado. Elige otro.');
-   const details={contact_email:address,username:userName,display_name,country:country.value,language:lang.value,terms_accepted_at:new Date().toISOString()};
-   const {data:current,error:sessionError}=await sb.auth.getSession();if(sessionError)throw sessionError;
-   let user=current.session?.user;
-   if(user){
-     const ownEmail=(user.user_metadata?.contact_email||user.email||'').toLowerCase();if(ownEmail&&ownEmail!==address)throw Error('Hay otra sesión activa.');
-     const {data:updated,error:updateError}=await sb.auth.updateUser({data:details});if(updateError)throw updateError;user=updated.user;
-   }else{
-     const {data,error:authError}=await sb.auth.signInAnonymously({options:{data:details}});if(authError)throw authError;if(!data.user||!data.session)throw Error('No se pudo crear la sesión privada.');user=data.user;
-   }
+   const pin=$('#new-account-pin').value;if(pin!==$('#confirm-account-pin').value)throw Error('Los PIN no coinciden.');
+   const details={contact_email:address,username:userName,display_name,country:country.value,language:lang.value,terms_accepted_at:new Date().toISOString(),accepted:true,theme:ToolsAccess.theme()};
+   if(existingUser){
+    await initCloudAccount(existingUser,details);
+    await openPinSession(await pinRequest('enroll',{email:address,pin},true));
+   }else await openPinSession(await pinRequest('register',{email:address,pin,details}));
    ToolsAccess.setEmail(address);
-   await initCloudAccount(user,details);
-   await bootCloud(user);
   }catch(ex){err.textContent=ex?.code==='23505'?'Ese nombre de usuario ya está ocupado. Elige otro.':ex?.code==='anonymous_provider_disabled'?'El acceso con correo aún no está habilitado. Intenta más tarde.':(ex?.message||'No se pudo completar tu perfil. Intenta nuevamente.')}
   finally{working=false;button.disabled=false;back.disabled=false;button.textContent='Acceder'}
  };
@@ -951,7 +967,7 @@ function showPinAccess(){
 }
 function lockWithPin(){if(!me||!quickProfiles()[me.id]){toast('Configura primero el PIN desde Ajustes.');return}persistChat();$('#app').classList.add('hide');showPinAccess();}
 function login(u){me=u;setTimeout(()=>{if(me?.id===u.id){reminderChecked=0;checkLocalReminders()}},1600);guestLanguage=u.lang||guestLanguage;if(!u.created){u.created=today();saveU()}applyTheme();$('#auth').classList.add('hide');$('#app').classList.remove('hide');view='cal';cur=new Date();sel=today();counterAnimDone=false;shell()}
-async function logout(){const {data:{session}}=await sb.auth.getSession();if(session?.user?.is_anonymous&&!confirm('Tu acceso sin verificación está vinculado a este navegador. Si cierras sesión, no podrás recuperar este historial solo con tu correo. ¿Cerrar sesión?'))return;persistChat();await flushPrivateSave();const {error}=await sb.auth.signOut();if(error){toast('No se pudo cerrar sesión.');return}ToolsAccess.clearEmail();me=null;chat=[];users=[];posts=[];stopRealtime();applyTheme();showAuth()}
+async function logout(){const {data:{session}}=await sb.auth.getSession();if(session?.user&&!pinEnrolled&&!confirm('Todavía no has activado un PIN para este perfil. Si cierras sesión, podrías perder acceso a tu historial. ¿Cerrar sesión?'))return;persistChat();await flushPrivateSave();const {error}=await sb.auth.signOut();if(error){toast('No se pudo cerrar sesión.');return}pinEnrolled=false;pinSkip=false;me=null;chat=[];users=[];posts=[];stopRealtime();applyTheme();showAuth()}
 
 /* ===== Estructura ===== */
 function shell(){
@@ -962,7 +978,7 @@ function shell(){
    if(view!==b.dataset.v){view=b.dataset.v;counterAnimDone=false}
    shell();
  });
- $('#who').innerHTML=whoHTML()+`<button class="account-exit" id="sidebar-lock" type="button">🔒 Bloquear con PIN</button><button class="account-exit" id="sidebar-logout" type="button">↪ Cerrar sesión</button>`;$('#sidebar-logout').onclick=logout;$('#sidebar-lock').onclick=lockWithPin;
+ $('#who').innerHTML=whoHTML()+`<button class="account-exit" id="sidebar-lock" type="button">🔒 Bloqueo local</button><button class="account-exit" id="sidebar-logout" type="button">↪ Cerrar sesión</button>`;$('#sidebar-logout').onclick=logout;$('#sidebar-lock').onclick=lockWithPin;
  ({cal:vCal,diary:vDiary,well:vWell,forum:vForum,ai:vAI,donate:vDonate,set:vSet})[view]();requestAnimationFrame(translateUI);window.scrollTo({top:0});if(topBar){requestAnimationFrame(()=>{topBar.classList.add('finishing');topBar.classList.remove('active');setTimeout(()=>{topBar.style.transform='scaleX(0)';topBar.classList.remove('finishing')},650)})}
 }
 const main=h=>{
@@ -1540,6 +1556,7 @@ async function initCloudAccount(user,metadata={}){const meta={...user.user_metad
 async function bootCloud(user){if(!user)return showAuth();if(cloudLoading)return;cloudLoading=true;try{
  ToolsAccess.setEmail(user.user_metadata?.contact_email||user.email||'');
  let {data:profile,error}=await sb.from('wp_profiles').select('*').eq('id',user.id).maybeSingle();if(error)throw error;if(!profile){showProfileAccess(user.user_metadata?.contact_email||user.email||ToolsAccess.getEmail(),user);return}
+ if(!pinEnrolled&&!pinSkip){try{pinEnrolled=(await pinRequest('status',{},true)).enrolled;if(!pinEnrolled){showPinEnrollment(user);return}}catch(e){toast('No se pudo comprobar el PIN. Tu sesión sigue abierta.')}}
  const {data:priv,error:pe}=await sb.from('wp_private').select('data').eq('user_id',user.id).maybeSingle();if(pe)throw pe;if(!priv){await initCloudAccount(user,{username:profile.username,country:profile.country,language:profile.language,display_name:user.user_metadata?.display_name||profile.username});}const d=priv?.data||{};
  const u={id:user.id,username:profile.username,name:d.name||user.user_metadata?.display_name||profile.display_name||profile.username,country:profile.country,lang:profile.language,pub:profile.name_public,avatar:profile.avatar_url||'',created:profile.created_at.slice(0,10),periods:d.periods||[],plen:d.plen||5,cycle:d.cycle||28,theme:d.theme||{mode:ToolsAccess.theme()},diary:d.diary||{},goal:d.goal||'cycle',dueDate:d.dueDate||''};
  u.anonymous=!!user.is_anonymous;u.reminders=d.reminders||{...REMINDER_DEFAULT};users=[u];me=u;chat=Array.isArray(d.chat)?d.chat:[];login(u);await refreshFromCloud();startRealtime();{const avatar=pendAv||restoreSignupAvatar(user.email);if(avatar){pendAv='';const uploaded=await uploadAvatar(avatar);if(uploaded)clearSignupAvatar()}}
@@ -1572,12 +1589,7 @@ async function startCloud(){
 /* ===== Inicio ===== */
 applyTheme();
 startCloud().finally(()=>$('#loader').classList.add('out'));
-/* Handle delayed recovery of email-confirmation session after redirect. */
-sb.auth.onAuthStateChange((event,session)=>{
- if(event==='SIGNED_IN'&&session?.user&&!session.user.is_anonymous&&!me&&!cloudLoading){
-  setTimeout(()=>{if(!me&&!cloudLoading)bootCloud(session.user).then(()=>{if(isSignupReturn()&&me)showVerifiedWelcome()}).catch(console.warn)},0)
- }
-});
+
 </script>
 <!-- Instalación PWA adaptada a pantallas pequeñas -->
 <style>
