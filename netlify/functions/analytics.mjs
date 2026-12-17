@@ -1,6 +1,6 @@
 import { getStore } from "@netlify/blobs";
 
-const TOOLS = ["bingo", "compress", "pdf", "notas-ug"];
+const TOOLS = ["bingo", "compress", "pdf", "notas-ug", "womens-period"];
 const response = (data, status = 200) => new Response(JSON.stringify(data), {
   status, headers: {"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"}
 });
@@ -38,8 +38,8 @@ export default async function handler(request) {
       active=count;
     }
     if (activeOnly) return response({active});
-    const [bingo,compress,pdf,notes] = await Promise.all(TOOLS.map(tool=>listKeys(store,"used/"+tool+"/")));
-    return response({toolUsers:{bingo:bingo.length,compress:compress.length,pdf:pdf.length,"notas-ug":notes.length},active,windowSeconds:10});
+    const totals = await Promise.all(TOOLS.map(tool=>listKeys(store,"used/"+tool+"/")));
+    return response({toolUsers:Object.fromEntries(TOOLS.map((tool,i)=>[tool,totals[i].length])),active,windowSeconds:10});
   } catch (error) {
     console.error("Analytics unavailable",error);
     return response({error:"Estadísticas no disponibles temporalmente"},503);

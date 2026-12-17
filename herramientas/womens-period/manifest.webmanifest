@@ -1,0 +1,31 @@
+{
+  "id": "/herramientas/womens-period/",
+  "name": "Women's Period · Calendario y bienestar",
+  "short_name": "W. Period",
+  "description": "Tu calendario menstrual, diario y espacio de bienestar.",
+  "start_url": "/herramientas/womens-period/",
+  "scope": "/herramientas/womens-period/",
+  "display": "standalone",
+  "background_color": "#faf7f8",
+  "theme_color": "#e4457f",
+  "icons": [
+    {
+      "src": "/herramientas/womens-period/favicon/app-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/herramientas/womens-period/favicon/android-chrome-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/herramientas/womens-period/favicon/android-chrome-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
