@@ -803,7 +803,7 @@ function translateUI(){
  root.querySelectorAll('[placeholder]').forEach(e=>{if(e.closest('#forum-feed'))return;const val=e.getAttribute('placeholder');if(WORDS[language()]?.[val])e.setAttribute('placeholder',T(val))});
  }
 }
-function setLanguage(v){guestLanguage=v;LS.set('ciclo_language',v);if(me){me.lang=v;saveU();}if(me)shell();else showLegacyAuth(document.querySelector('.tabs button.on')?.dataset.m||'in');}
+function setLanguage(v){guestLanguage=v;LS.set('ciclo_language',v);if(me){me.lang=v;saveU();}if(me)shell();else showAuth();}
 
 /* ===== Tema ===== */
 const FONTS={def:['Fraunces','Figtree','Georgia,serif','Clásica elegante'],round:['Nunito','Nunito','sans-serif','Redondeada'],classic:['Lora','Lora','Georgia,serif','Editorial'],modern:['Space Grotesk','Inter','sans-serif','Moderna'],hand:['Caveat','Figtree','cursive','Manuscrita']};
@@ -867,49 +867,6 @@ function bindQuickLogin(){const f=$('#quick-login-form');if(!f)return;f.onsubmit
  }
 }
 /* ===== Auth ===== */
-function mailNotice(email,purpose='signup'){
- const wrap=document.createElement('div');wrap.id='mail-notice';wrap.style.cssText='position:fixed;inset:0;z-index:150;background:#1a1517a8;display:grid;place-items:center;padding:20px';
- wrap.innerHTML='<div class="card" style="max-width:440px;width:100%;padding:30px;text-align:center;box-shadow:0 24px 70px #0003"><div style="font-size:48px;margin-bottom:10px">💌</div><h2>¡Revisa tu correo!</h2><p class="muted" style="margin:14px 0">Te enviamos un mensaje a <strong id="mail-address"></strong>. Revisa también la carpeta de <strong>spam o correo no deseado</strong>.</p><div style="display:grid;gap:9px;margin-top:18px"><p class="muted" style="font-size:12px;margin:0">El mensaje se envía desde Women\'s Period. Puedes abrir Gmail, Outlook o tu proveedor de correo habitual.</p><button class="btn ghost" id="notice-code">Ingresar código de 6 dígitos</button><button class="btn ghost" id="notice-close">Cerrar</button></div></div>';
- document.body.appendChild(wrap);wrap.querySelector('#mail-address').textContent=email;
- wrap.querySelector('#notice-close').onclick=()=>wrap.remove();
- wrap.querySelector('#notice-code').onclick=()=>{wrap.remove();showEmailCode(email,purpose)};
-}
-function showEmailCode(email,purpose='signup'){
- $('#app').classList.add('hide');const a=$('#auth');a.classList.remove('hide');
- const title=purpose==='signup'?'Verificar mi correo':purpose==='recovery'?'Recuperar mi contraseña':'Entrar con código';
- a.innerHTML='<div class="authbox" style="padding-top:8vh"><div class="card"><h2>'+title+'</h2><p class="muted" style="margin:12px 0">Escribe el código numérico que recibiste (de 6 u 8 dígitos) en <strong id="otp-address"></strong>. Revisa también spam.</p><form id="otp-form"><label for="otp-value">Código recibido</label><input id="otp-value" type="text" inputmode="numeric" pattern="[0-9]{6,8}" maxlength="8" autocomplete="one-time-code" placeholder="Código de 6 u 8 dígitos" required><div id="otp-error" class="err"></div><button class="btn" style="width:100%;margin-top:14px">Verificar código</button></form><button id="otp-resend" class="btn ghost" style="width:100%;margin-top:10px">Reenviar código</button><button id="otp-back" class="btn ghost" style="width:100%;margin-top:10px">Volver a iniciar sesión</button></div></div>';
- a.querySelector('#otp-address').textContent=email;
- a.querySelector('#otp-back').onclick=()=>showLegacyAuth('in');
- a.querySelector('#otp-resend').onclick=async()=>{const b=a.querySelector('#otp-resend'),err=a.querySelector('#otp-error');b.disabled=true;try{
- let result;if(purpose==='signup')result=await sb.auth.resend({type:'signup',email,options:{emailRedirectTo:'https://herramientasonlinegratis.netlify.app/herramientas/womens-period/'}});
- else if(purpose==='recovery')result=await sb.auth.resetPasswordForEmail(email,{redirectTo:'https://herramientasonlinegratis.netlify.app/herramientas/womens-period/'});
- else result=await sb.auth.signInWithOtp({email,options:{shouldCreateUser:false,emailRedirectTo:'https://herramientasonlinegratis.netlify.app/herramientas/womens-period/'}});
- if(result.error)throw result.error;mailNotice(email,purpose);
- }catch(ex){err.textContent=ex.message||'No se pudo reenviar el código.'}finally{b.disabled=false}};
- a.querySelector('#otp-form').onsubmit=async ev=>{ev.preventDefault();const b=a.querySelector('#otp-form button'),err=a.querySelector('#otp-error'),token=a.querySelector('#otp-value').value.replace(/\s/g,'').trim();b.disabled=true;err.textContent='';if(!/^[0-9]{6,8}$/.test(token)){err.textContent='Introduce los 6 u 8 dígitos del correo.';b.disabled=false;return}
- try{const type=purpose==='signup'?'signup':purpose==='recovery'?'recovery':'email';const {data,error}=await sb.auth.verifyOtp({email,token,type});if(error)throw error;
- if(purpose==='recovery'){showNewPassword();return}
- if(!data.user)throw Error('No se pudo iniciar sesión.');await bootCloud(data.user);if(purpose==='signup')showVerifiedWelcome();
- }catch(ex){err.textContent=ex.message||'Código incorrecto o vencido.'}finally{if(b.isConnected)b.disabled=false}};
-}
-function showNewPassword(){
- const a=$('#auth');a.classList.remove('hide');$('#app').classList.add('hide');
- a.innerHTML='<div class="authbox" style="padding-top:8vh"><div class="card"><h2>Crear nueva contraseña</h2><p class="muted" style="margin:12px 0">Ya verificamos tu correo. Establece una contraseña segura para tu cuenta.</p><form id="new-pass-form"><label for="new-pass">Nueva contraseña</label><input id="new-pass" type="password" minlength="8" required autocomplete="new-password"><label for="new-pass-confirm">Confirmar contraseña</label><input id="new-pass-confirm" type="password" minlength="8" required autocomplete="new-password"><div id="new-pass-error" class="err"></div><button class="btn" style="width:100%;margin-top:14px">Cambiar contraseña</button></form></div></div>';
- $('#new-pass-form').onsubmit=async e=>{e.preventDefault();const err=$('#new-pass-error'),p=$('#new-pass').value;if(p!==$('#new-pass-confirm').value){err.textContent='Las contraseñas no coinciden.';return}const {error}=await sb.auth.updateUser({password:p});if(error){err.textContent=error.message;return}const {data:{user}}=await sb.auth.getUser();if(user){await bootCloud(user);toast('Tu contraseña se actualizó correctamente.')}else showLegacyAuth('in')};
-}
-function showMailAccess(mode='otp'){
- const a=$('#auth');$('#app').classList.add('hide');a.classList.remove('hide');
- const isRecovery=mode==='recovery';
- a.innerHTML='<div class="authbox" style="padding-top:8vh"><div class="card"><h2>'+(isRecovery?'¿Olvidaste tu contraseña?':'Entrar con un código')+'</h2><p class="muted" style="margin:12px 0">'+(isRecovery?'Te enviaremos un código para verificar tu identidad y cambiar la contraseña.':'Recibirás un código temporal para entrar sin contraseña.')+'</p><form id="mail-access"><label for="access-email">Correo electrónico</label><input id="access-email" type="email" autocomplete="email" required><div class="err" id="access-error"></div><button class="btn" style="width:100%;margin-top:14px">Enviar código</button></form><button id="access-back" class="btn ghost" style="width:100%;margin-top:12px">Volver</button></div></div>';
- $('#access-back').onclick=()=>showLegacyAuth('in');
- $('#mail-access').onsubmit=async e=>{e.preventDefault();const email=$('#access-email').value.trim().toLowerCase(),btn=$('#mail-access button'),err=$('#access-error');btn.disabled=true;err.textContent='';
- try{const res=isRecovery?await sb.auth.resetPasswordForEmail(email,{redirectTo:'https://herramientasonlinegratis.netlify.app/herramientas/womens-period/'}):await sb.auth.signInWithOtp({email,options:{shouldCreateUser:false,emailRedirectTo:'https://herramientasonlinegratis.netlify.app/herramientas/womens-period/'}});
- if(res.error)throw res.error;mailNotice(email,mode==='recovery'?'recovery':'login');
- }catch(ex){err.textContent=ex.message||'No se pudo enviar el código.'}finally{btn.disabled=false}};
-}
-
-/* País detectado para registro: preferencias locales y, si existe conexión, IP aproximada.
-   No se solicita GPS ni se envía ubicación precisa. Siempre editable. */
 function deviceCountry(){
  const locales=[...(navigator.languages||[]),navigator.language||''];
  for(const item of locales){try{const code=new Intl.Locale(item).region?.toUpperCase();if(code&&COUNTRIES.some(c=>c[0]===code))return code}catch{}}
@@ -917,102 +874,82 @@ function deviceCountry(){
  const hints={'America/Guayaquil':'EC','America/Bogota':'CO','America/Lima':'PE','America/Mexico_City':'MX','America/Argentina/Buenos_Aires':'AR','America/Santiago':'CL','America/Sao_Paulo':'BR','America/New_York':'US','Europe/Madrid':'ES','Europe/London':'GB','Europe/Paris':'FR','Europe/Lisbon':'PT','America/Caracas':'VE','America/La_Paz':'BO','America/Asuncion':'PY','America/Montevideo':'UY','America/Panama':'PA','America/Costa_Rica':'CR'};
  return hints[tz]||'';
 }
-async function detectSignupCountry(){
- const field=document.querySelector('#auth #country');if(!field||field.dataset.touched==='1')return;
- const local=deviceCountry();if(local){field.value=local;field.dataset.detected='local'}
- const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),3500);
- try{const response=await fetch('https://ipwho.is/',{signal:controller.signal,cache:'no-store'});if(!response.ok)return;const info=await response.json();const country=String(info?.country_code||'').toUpperCase();if(info?.success&&COUNTRIES.some(c=>c[0]===country)&&field.isConnected&&field.dataset.touched!=='1'){field.value=country;field.dataset.detected='ip'}}catch{}finally{clearTimeout(timer)}
-}
-
 function isInstalledPWA(){return window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}
-function showAuth(){
+function accessHeader(){return '<div class="hero"><div class="blob b1"></div><div class="blob b2"></div><img src="/herramientas/womens-period/favicon/app-icon.svg" alt="Logo de Women’s Period" width="64" height="64" style="position:relative;z-index:1;border-radius:16px;margin-bottom:12px;object-fit:contain"><h1>Women’s Period</h1><p>Calendario menstrual, diario, comunidad y asistente de bienestar.</p></div>'}
+function showAuth(address=ToolsAccess.getEmail()){
  $('#app').classList.add('hide');const a=$('#auth');a.classList.remove('hide');
- a.innerHTML=`<div class="hero"><div class="blob b1"></div><div class="blob b2"></div><h1>Women's Period</h1><p>Calendario menstrual, diario, comunidad y asistente de bienestar.</p></div>
- <div class="authbox"><div class="card"><a href="../../" class="lk">← Herramientas Gratis</a><h2 style="margin-top:1rem">Entra con tu correo</h2><p class="muted">Sin contraseña ni códigos. Tu sesión privada se conserva en este navegador.</p>
+ a.innerHTML=accessHeader()+`<div class="authbox"><div class="card"><a href="../../" class="lk">← Herramientas Gratis</a><h2 style="margin-top:1rem">Entra con tu correo</h2><p class="muted">Tanto si es tu primera vez como si ya tienes un perfil, puedes acceder únicamente con tu correo. Sin contraseña ni códigos; si tu sesión sigue guardada en este navegador, tus datos se cargarán automáticamente.</p>
  <form id="email-access"><label for="access-email">Correo electrónico</label><input id="access-email" name="email" type="email" autocomplete="email" maxlength="254" required placeholder="tu@correo.com"><button class="btn" style="width:100%;margin-top:1rem" type="submit">Continuar</button><div id="access-error" class="err" role="alert"></div></form>
- <p class="note">Al continuar aceptas los <a class="lk" href="#" data-legal="terms">términos</a> y la <a class="lk" href="#" data-legal="privacy">privacidad</a>. El correo no se verifica ni se muestra en la comunidad. Escribir el mismo correo en otro equipo no recupera el historial; no borres los datos del navegador si deseas conservarlo.</p><button type="button" class="btn ghost sm" id="legacy-access">Ya tengo una cuenta anterior</button></div></div>`;
- $('#legacy-access').onclick=()=>showLegacyAuth('in');
- const email=$('#access-email');email.value=ToolsAccess.getEmail();
+ <p class="note">Tu correo no se publica. Por tu privacidad, el historial solo se recupera desde una sesión privada existente, no escribiendo el correo en otro dispositivo.</p></div></div>`;
+ const email=$('#access-email');email.value=address||'';
  const form=$('#email-access'),error=$('#access-error');
- let working=false;
- async function enter(){
-  if(working||!form.reportValidity())return;working=true;const button=form.querySelector('button');button.disabled=true;button.textContent='Entrando…';error.textContent='';
+ form.onsubmit=async e=>{
+  e.preventDefault();if(!form.reportValidity())return;
+  const button=form.querySelector('button'),address=email.value.trim().toLowerCase();button.disabled=true;error.textContent='';
   try{
-   const address=email.value.trim().toLowerCase();
    const {data:current,error:sessionError}=await sb.auth.getSession();if(sessionError)throw sessionError;
-   if(current.session?.user){await bootCloud(current.session.user);return}
-   const {data,error:authError}=await sb.auth.signInAnonymously({options:{data:{contact_email:address,language:'es'}}});if(authError)throw authError;
-   if(!data.user||!data.session)throw Error('No se pudo crear la sesión privada.');
-   ToolsAccess.setEmail(address);await bootCloud(data.user);
-  }catch(err){error.textContent=err?.code==='anonymous_provider_disabled'?'El acceso solo con correo aún no está habilitado. Intenta más tarde o usa una cuenta anterior.':'No se pudo iniciar una sesión privada. '+(err?.message||'Intenta nuevamente.');}
-  finally{working=false;button.disabled=false;button.textContent='Continuar'}
- }
- form.onsubmit=e=>{e.preventDefault();enter()};
-}
-function showLegacyAuth(mode='in'){
- $('#app').classList.add('hide');const a=$('#auth');a.classList.remove('hide');
- a.innerHTML=`<div class="hero"><div class="blob b1"></div><div class="blob b2"></div><h1>Women's Period</h1><p>Calendario, comunidad y una asistente de salud menstrual. Tu calendario se guarda de forma privada en la nube y las conversaciones con el asistente se guardan en tu cuenta privada.</p></div>
- <div class="authbox"><div class="card"><h2>${mode==='in'?'Iniciar sesión':'Crear cuenta'}</h2>
- <div class="tabs"><button class="${mode==='in'?'on':''}" data-m="in">Entrar</button><button class="${mode==='up'?'on':''}" data-m="up">Registrarme</button></div>
- <form id="af" autocomplete="off">
- ${mode==='up'?'<div class="avrow"><span id="pv"></span><div><label class="btn ghost sm" for="ph" style="display:inline-block;margin:0;cursor:pointer">Subir foto de perfil</label><input id="ph" type="file" accept="image/*,.heic,.heif,.tiff,.tif,.bmp,.gif,.svg,.avif,.webp,.png,.jpg,.jpeg,.ico" class="hide"><div class="note" style="margin:.3rem 0 0">Opcional · acepta varios formatos, optimiza la imagen y la sube a tu cuenta</div></div></div><label for="nm">Nombre</label><input id="nm" required maxlength="40" autocomplete="given-name">':''}
- ${mode==='up'?`<label for="country">País</label><select id="country" required>${countryOptions()}</select>`:''}
- <label for="reglang">Idioma / Language</label><select id="reglang">${langOptions()}</select>
- ${mode==='up'?'<label for="un">Nombre de usuario único</label><input id="un" required minlength="3" maxlength="20" autocapitalize="off" spellcheck="false" autocomplete="username" aria-describedby="username-status"><div id="username-status" class="username-check" role="status" aria-live="polite">Elige un usuario de 3 a 20 caracteres. No puede repetirse.</div>':''}<label for="email">Correo electrónico</label><input id="email" required type="email" maxlength="254" autocomplete="email">
- <label for="pw">Contraseña</label><input id="pw" type="password" required autocomplete="${mode==='in'?'current-password':'new-password'}">
- <div class="err" id="er"></div><button class="btn" style="width:100%;margin-top:.5rem">${mode==='in'?'Entrar':'Crear mi cuenta'}</button>
- ${mode==='up'?'<label class="chk"><input type="checkbox" id="tc" required><span>Acepto los <a href="#" class="lk" data-legal="terms">Términos y condiciones</a> y la <a href="#" class="lk" data-legal="privacy">Política de privacidad</a>.</span></label><p class="note">Tu correo no será público. Tu nombre es privado por defecto; solo tu usuario es visible en la comunidad.</p>':'<p class="note">Inicia sesión con tu correo y contraseña. Este acceso es para cuentas creadas antes de la integración.</p>'}</form>
- ${mode==='in'?'<div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin:14px 0"><button id="login-code" class="btn ghost sm" type="button">Entrar con código</button><button id="forgot-pass" class="btn ghost sm" type="button">Olvidé mi contraseña</button></div>':''}
- <p class="note" style="text-align:center"><a href="#" class="lk" data-legal="terms">Términos</a> · <a href="#" class="lk" data-legal="privacy">Privacidad</a></p>${mode==='up'?'<p class="note" style="text-align:center;font-size:11px;letter-spacing:.03em;margin-top:20px">by <strong>AVJ COMUNITY</strong> · pensando en las mujeres 💗</p>':''}${mode==='in'?quickHTML():''}${mode==='up'&&!isInstalledPWA()?'<div class="install-inline install-auth"><img src="/herramientas/womens-period/favicon/app-icon.svg" alt=""><div><strong>Women\'s Period en tu inicio</strong><p>Añádela a tu pantalla de inicio para abrirla como una aplicación.</p></div><button class="btn sm" type="button" data-install-pwa>Añadir a inicio</button></div>':''}</div></div>`;
- if(mode==='in'){$('#login-code').onclick=()=>showMailAccess('otp');$('#forgot-pass').onclick=()=>showMailAccess('recovery')}
- bindQuickLogin();a.querySelectorAll('[data-install-pwa]').forEach(b=>b.onclick=()=>window.wpInstallOpen?.());a.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>showLegacyAuth(b.dataset.m));const back=document.createElement('button');back.className='btn ghost sm';back.type='button';back.textContent='← Acceso solo con correo';back.onclick=showAuth;a.querySelector('.authbox .card').prepend(back);$('#reglang').onchange=e=>setLanguage(e.target.value);requestAnimationFrame(translateUI);
- if(mode==='up'){
-  const country=$('#country');country?.addEventListener('change',()=>country.dataset.touched='1');detectSignupCountry();
-  const usernameInput=$('#un'),status=$('#username-status');
-  let serial=0,delay=null;
-  usernameInput.addEventListener('input',()=>{
-   usernameInput.value=usernameInput.value.toLowerCase().replace(/\s/g,'');
-   const name=usernameInput.value,version=++serial;
-   clearTimeout(delay);status.className='username-check';
-   if(!/^[a-z0-9_]{3,20}$/.test(name)){status.textContent='Usa entre 3 y 20 letras, números o guion bajo.';return}
-   status.textContent='Comprobando disponibilidad…';
-   delay=setTimeout(async()=>{
-    try{
-     const {data,error}=await sb.rpc('wp_username_available',{candidate:name});
-     if(version!==serial||!status.isConnected)return;
-     if(error)throw error;
-     status.textContent=data?'Disponible: puedes usar @'+name:'Ese nombre de usuario ya está ocupado. Prueba otro.';
-     status.className='username-check '+(data?'available':'unavailable')
-    }catch{
-     if(version!==serial||!status.isConnected)return;
-     status.textContent='No se pudo comprobar. Se revisará al registrarte.';
-    }
-   },350);
-  });
- }
- const pv=()=>{const e=$('#pv');if(e)e.innerHTML=pendAv?`<img class="av" src="${pendAv}" alt="" style="width:64px;height:64px">`:'<label for="ph" class="av" style="width:64px;height:64px;font-size:26px;cursor:pointer" title="Elegir una foto">+</label>'};pv();
- if($('#ph'))$('#ph').onchange=async e=>{try{pendAv=await pickImg(e.target.files[0]);pv()}catch(err){toast(err.message||'Esa imagen no es válida')}finally{e.target.value=''}};
- $('#af').onsubmit=async e=>{
- e.preventDefault();const er=$('#er'),button=$('#af button.btn'),email=$('#email').value.trim().toLowerCase(),password=$('#pw').value;
- button.disabled=true;er.textContent='';
- try{
-  if(mode==='up'){
-   const username=$('#un').value.trim().toLowerCase();
-   if(!/^[a-z0-9_]{3,20}$/.test(username))throw Error('Usuario inválido: 3–20 letras, números o guion bajo.');
-   if(password.length<8)throw Error('La contraseña necesita al menos 8 caracteres.');
-   const {data:available,error:checkError}=await sb.rpc('wp_username_available',{candidate:username});
-   if(checkError)throw Error('No fue posible comprobar el usuario. Inténtalo nuevamente.');
-   if(!available){$('#username-status').textContent='Ese usuario ya está registrado. Elige otro.';$('#username-status').className='username-check unavailable';throw Error('El nombre de usuario @'+username+' no está disponible.')}
-   const meta={username,display_name:$('#nm').value.trim(),country:$('#country').value,language:$('#reglang').value};
-   const {data,error}=await sb.auth.signUp({email,password,options:{data:meta,emailRedirectTo:'https://herramientasonlinegratis.netlify.app/herramientas/womens-period/'}});if(error)throw error;
-   if(data.session){await initCloudAccount(data.user,meta);await bootCloud(data.user);}
-   else{rememberSignupAvatar(email);pendAv='';showLegacyAuth('in');mailNotice(email,'signup')}
-  }else{const {data,error}=await sb.auth.signInWithPassword({email,password});if(error)throw error;await bootCloud(data.user);}
- }catch(ex){er.textContent=ex.message||'No se pudo iniciar sesión.'}
- finally{if(button.isConnected)button.disabled=false}
+   const user=current.session?.user;
+   if(user){const saved=(user.user_metadata?.contact_email||user.email||'').toLowerCase();if(saved&&saved!==address)throw Error('Ya hay una sesión privada activa con otro correo en este navegador.');await bootCloud(user);return}
+   showProfileAccess(address);
+  }catch(err){error.textContent=err?.message||'No se pudo continuar. Inténtalo nuevamente.'}
+  finally{button.disabled=false}
  };
 }
-function lockWithPin(){if(!me||!quickProfiles()[me.id]){toast('Configura primero el PIN desde Ajustes.');return}persistChat();$('#app').classList.add('hide');showLegacyAuth('in');}
+function showProfileAccess(address,existingUser=null){
+ const a=$('#auth');$('#app').classList.add('hide');a.classList.remove('hide');
+ a.innerHTML=accessHeader()+`<div class="authbox"><div class="card"><h2>Completa tu perfil</h2><p class="muted">Solo necesitamos estos datos para personalizar tu experiencia.</p><p class="note" id="profile-email"></p>
+ <form id="profile-access">
+ <label for="nm">Nombre</label><input id="nm" required maxlength="40" autocomplete="given-name" placeholder="Tu nombre">
+ <label for="country">País</label><select id="country" required>${countryOptions(deviceCountry())}</select>
+ <label for="reglang">Idioma</label><select id="reglang" required>${langOptions()}</select>
+ <label for="un">Nombre de usuario único</label><input id="un" required minlength="3" maxlength="20" pattern="[a-z0-9_]{3,20}" autocapitalize="off" spellcheck="false" autocomplete="username" aria-describedby="username-status" placeholder="tu_usuario"><div id="username-status" class="username-check" role="status" aria-live="polite">3 a 20 letras, números o guion bajo.</div>
+ <label class="chk" style="margin-top:1rem"><input type="checkbox" id="tc" required><span>Acepto los <a href="#" class="lk" data-legal="terms">Términos y condiciones</a> y la <a href="#" class="lk" data-legal="privacy">Política de privacidad</a>.</span></label>
+ <p class="note">Tu nombre es privado por defecto. Solo tu nombre de usuario es visible en la comunidad.</p>
+ <div class="err" id="profile-error" role="alert"></div><button class="btn" type="submit" style="width:100%;margin-top:.7rem">Acceder</button>
+ </form><button id="profile-back" type="button" class="btn ghost sm" style="width:100%;margin-top:12px">Volver</button></div></div>`;
+ $('#profile-email').textContent=address;
+ const meta=existingUser?.user_metadata||{},name=$('#nm'),country=$('#country'),lang=$('#reglang'),username=$('#un'),status=$('#username-status'),form=$('#profile-access'),err=$('#profile-error'),back=$('#profile-back');
+ if(meta.display_name)name.value=meta.display_name;if(meta.country)country.value=meta.country;if(meta.language)lang.value=meta.language;if(meta.username)username.value=meta.username;
+ back.onclick=()=>showAuth(address);
+ let serial=0,delay=null,working=false;
+ username.addEventListener('input',()=>{
+  username.value=username.value.toLowerCase().replace(/\s/g,'');const val=username.value,n=++serial;
+  clearTimeout(delay);status.className='username-check';
+  if(!/^[a-z0-9_]{3,20}$/.test(val)){status.textContent='3 a 20 letras, números o guion bajo.';return}
+  status.textContent='Comprobando disponibilidad…';
+  delay=setTimeout(async()=>{try{const {data,error}=await sb.rpc('wp_username_available',{candidate:val});if(n!==serial||!status.isConnected)return;if(error)throw error;status.textContent=data?'Disponible: @'+val:'Ese nombre de usuario ya está ocupado.';status.className='username-check '+(data?'available':'unavailable')}catch{if(n===serial&&status.isConnected)status.textContent='Se verificará al acceder.'}},350);
+ });
+ form.onsubmit=async e=>{
+  e.preventDefault();if(working||!form.reportValidity())return;
+  const display_name=name.value.trim(),userName=username.value.trim().toLowerCase();
+  if(!display_name){err.textContent='Escribe tu nombre.';return}
+  if(!/^[a-z0-9_]{3,20}$/.test(userName)){err.textContent='Elige un nombre de usuario válido.';return}
+  if(!COUNTRIES.some(c=>c[0]===country.value)||!LANGS.some(l=>l[0]===lang.value)){err.textContent='Selecciona un país y un idioma.';return}
+  working=true;const button=form.querySelector('button[type=submit]');button.disabled=true;back.disabled=true;button.textContent='Preparando tu perfil…';err.textContent='';
+  try{
+   const {data:available,error:checkError}=await sb.rpc('wp_username_available',{candidate:userName});if(checkError)throw Error('No se pudo verificar el nombre de usuario. Inténtalo nuevamente.');if(!available)throw Error('Ese nombre de usuario ya está ocupado. Elige otro.');
+   const details={contact_email:address,username:userName,display_name,country:country.value,language:lang.value,terms_accepted_at:new Date().toISOString()};
+   const {data:current,error:sessionError}=await sb.auth.getSession();if(sessionError)throw sessionError;
+   let user=current.session?.user;
+   if(user){
+     const ownEmail=(user.user_metadata?.contact_email||user.email||'').toLowerCase();if(ownEmail&&ownEmail!==address)throw Error('Hay otra sesión activa.');
+     const {data:updated,error:updateError}=await sb.auth.updateUser({data:details});if(updateError)throw updateError;user=updated.user;
+   }else{
+     const {data,error:authError}=await sb.auth.signInAnonymously({options:{data:details}});if(authError)throw authError;if(!data.user||!data.session)throw Error('No se pudo crear la sesión privada.');user=data.user;
+   }
+   ToolsAccess.setEmail(address);
+   await initCloudAccount(user,details);
+   await bootCloud(user);
+  }catch(ex){err.textContent=ex?.code==='23505'?'Ese nombre de usuario ya está ocupado. Elige otro.':ex?.code==='anonymous_provider_disabled'?'El acceso con correo aún no está habilitado. Intenta más tarde.':(ex?.message||'No se pudo completar tu perfil. Intenta nuevamente.')}
+  finally{working=false;button.disabled=false;back.disabled=false;button.textContent='Acceder'}
+ };
+}
+function showPinAccess(){
+ $('#app').classList.add('hide');const a=$('#auth');a.classList.remove('hide');
+ a.innerHTML=accessHeader()+'<div class="authbox"><div class="card">'+quickHTML()+'</div></div>';
+ bindQuickLogin();
+}
+function lockWithPin(){if(!me||!quickProfiles()[me.id]){toast('Configura primero el PIN desde Ajustes.');return}persistChat();$('#app').classList.add('hide');showPinAccess();}
 function login(u){me=u;setTimeout(()=>{if(me?.id===u.id){reminderChecked=0;checkLocalReminders()}},1600);guestLanguage=u.lang||guestLanguage;if(!u.created){u.created=today();saveU()}applyTheme();$('#auth').classList.add('hide');$('#app').classList.remove('hide');view='cal';cur=new Date();sel=today();counterAnimDone=false;shell()}
 async function logout(){const {data:{session}}=await sb.auth.getSession();if(session?.user?.is_anonymous&&!confirm('Tu acceso sin verificación está vinculado a este navegador. Si cierras sesión, no podrás recuperar este historial solo con tu correo. ¿Cerrar sesión?'))return;persistChat();await flushPrivateSave();const {error}=await sb.auth.signOut();if(error){toast('No se pudo cerrar sesión.');return}ToolsAccess.clearEmail();me=null;chat=[];users=[];posts=[];stopRealtime();applyTheme();showAuth()}
 
@@ -1448,7 +1385,7 @@ const LEGAL={
 terms:['Términos y condiciones',`<p class="muted">Última actualización: octubre de 2026</p>
 <h3>1. Qué es Ciclo</h3><p>Ciclo es una herramienta educativa para registrar tu ciclo menstrual, consultar estimaciones y conversar con una comunidad y con un asistente de IA. Al crear una cuenta aceptas estos términos.</p>
 <h3>2. No es consejo médico</h3><p>Todo el contenido, las predicciones del calendario y las respuestas del asistente son informativos. No reemplazan una consulta ginecológica ni un diagnóstico. Las fechas de fertilidad son estimaciones y <b>no deben usarse como método anticonceptivo</b>. Si tienes una señal de alerta (sangrado muy abundante, dolor súbito e intenso, fiebre con tampón, etc.), busca atención médica de inmediato.</p>
-<h3>3. Tu cuenta</h3><ul><li>El acceso nuevo no verifica el correo y se identifica mediante una sesión privada del navegador. No se puede recuperar el historial usando únicamente el correo en otro dispositivo. Las cuentas anteriores mantienen su acceso verificado.</li><li>Debes dar información veraz y usar un nombre de usuario que no suplante a otras personas.</li></ul>
+<h3>3. Tu cuenta</h3><ul><li>El acceso nuevo no verifica el correo y se identifica mediante una sesión privada del navegador. No se puede recuperar el historial usando únicamente el correo en otro dispositivo. Los perfiles con una sesión existente conservan su historial; el correo sin verificar no permite recuperar una cuenta anterior.</li><li>Debes dar información veraz y usar un nombre de usuario que no suplante a otras personas.</li></ul>
 <h3>4. Comunidad</h3><p>Trata a las demás con respeto. No se permite acoso, discriminación, spam, contenido sexual explícito, venta de medicamentos ni compartir datos personales de terceras personas. Lo que publiques en la comunidad es visible para otras usuarias. Los consejos de otras usuarias son experiencias personales, no indicaciones médicas.</p>
 <h3>5. Asistente de IA</h3><p>Las respuestas las genera un modelo de inteligencia artificial y pueden contener errores. Contrasta siempre la información con una profesional de la salud.</p>
 <h3>6. Disponibilidad y cambios</h3><p>El servicio se ofrece “tal cual”, sin garantía de disponibilidad. Podemos modificar estos términos; el uso continuado implica que aceptas los cambios.</p>
@@ -1589,11 +1526,11 @@ function privatePayload(){const data={};for(const k of privateFields)data[k]=me[
 function queuePrivateSave(){if(!me||cloudLoading)return;clearTimeout(privateTimer);const id=me.id;privateTimer=setTimeout(async()=>{if(!me||me.id!==id)return;const {error}=await sb.from('wp_private').upsert({user_id:id,data:privatePayload(),updated_at:new Date().toISOString()});if(error)toast('Error al guardar historial: '+error.message)},350)}
 function queueProfileSave(){if(!me||cloudLoading)return;clearTimeout(profileTimer);const id=me.id;profileTimer=setTimeout(async()=>{if(!me||me.id!==id)return;const row={id,username:me.username,display_name:me.pub?me.name:me.username,country:me.country||'EC',language:me.lang||'es',name_public:!!me.pub,avatar_url:me.avatar?.startsWith('data:')?null:(me.avatar||null)};const {error}=await sb.from('wp_profiles').upsert(row);if(error)toast('Error al guardar perfil: '+error.message);if(me.avatar?.startsWith('data:'))await uploadAvatar(me.avatar)},420)}
 async function uploadAvatar(dataUrl){if(!me||!/^data:image\/(avif|webp|jpeg);/i.test(dataUrl))return;try{const blob=await(await fetch(dataUrl)).blob(),ext=blob.type==='image/avif'?'avif':blob.type==='image/webp'?'webp':'jpg',path=me.id+'/avatar.'+ext;const {error}=await sb.storage.from('wp_avatars').upload(path,blob,{contentType:blob.type,upsert:true});if(error)throw error;const {data}=sb.storage.from('wp_avatars').getPublicUrl(path);me.avatar=data.publicUrl+'?v='+Date.now();const {error:profileError}=await sb.from('wp_profiles').update({avatar_url:data.publicUrl}).eq('id',me.id);if(profileError)throw profileError;return true}catch(e){toast('Error al subir avatar: '+e.message);return false}}
-async function initCloudAccount(user,metadata={}){const meta={...user.user_metadata,...metadata},row={id:user.id,username:(meta.username||('user_'+user.id.replaceAll('-','').slice(0,12))).toLowerCase(),display_name:meta.username||('user_'+user.id.replaceAll('-','').slice(0,12)),country:meta.country||'EC',language:meta.language||'es',name_public:false};let res=await sb.from('wp_profiles').upsert(row);if(res.error)throw res.error;res=await sb.from('wp_private').upsert({user_id:user.id,data:{periods:[],plen:5,cycle:28,theme:{mode:ToolsAccess.theme()},diary:{},goal:'cycle',dueDate:'',name:meta.display_name||'',reminders:{}}});if(res.error)throw res.error}
+async function initCloudAccount(user,metadata={}){const meta={...user.user_metadata,...metadata},row={id:user.id,username:(meta.username||('user_'+user.id.replaceAll('-','').slice(0,12))).toLowerCase(),display_name:meta.username||('user_'+user.id.replaceAll('-','').slice(0,12)),country:meta.country||'EC',language:meta.language||'es',name_public:false};let res=await sb.from('wp_profiles').upsert(row,{onConflict:'id',ignoreDuplicates:true});if(res.error)throw res.error;res=await sb.from('wp_private').upsert({user_id:user.id,data:{periods:[],plen:5,cycle:28,theme:{mode:ToolsAccess.theme()},diary:{},goal:'cycle',dueDate:'',name:meta.display_name||'',reminders:{}}},{onConflict:'user_id',ignoreDuplicates:true});if(res.error)throw res.error}
 async function bootCloud(user){if(!user)return showAuth();if(cloudLoading)return;cloudLoading=true;try{
  ToolsAccess.setEmail(user.user_metadata?.contact_email||user.email||'');
- let {data:profile,error}=await sb.from('wp_profiles').select('*').eq('id',user.id).maybeSingle();if(error)throw error;if(!profile){await initCloudAccount(user);({data:profile,error}=await sb.from('wp_profiles').select('*').eq('id',user.id).single());if(error)throw error}
- const {data:priv,error:pe}=await sb.from('wp_private').select('data').eq('user_id',user.id).maybeSingle();if(pe)throw pe;const d=priv?.data||{};
+ let {data:profile,error}=await sb.from('wp_profiles').select('*').eq('id',user.id).maybeSingle();if(error)throw error;if(!profile){showProfileAccess(user.user_metadata?.contact_email||user.email||ToolsAccess.getEmail(),user);return}
+ const {data:priv,error:pe}=await sb.from('wp_private').select('data').eq('user_id',user.id).maybeSingle();if(pe)throw pe;if(!priv){await initCloudAccount(user,{username:profile.username,country:profile.country,language:profile.language,display_name:user.user_metadata?.display_name||profile.username});}const d=priv?.data||{};
  const u={id:user.id,username:profile.username,name:d.name||user.user_metadata?.display_name||profile.display_name||profile.username,country:profile.country,lang:profile.language,pub:profile.name_public,avatar:profile.avatar_url||'',created:profile.created_at.slice(0,10),periods:d.periods||[],plen:d.plen||5,cycle:d.cycle||28,theme:d.theme||{mode:ToolsAccess.theme()},diary:d.diary||{},goal:d.goal||'cycle',dueDate:d.dueDate||''};
  u.anonymous=!!user.is_anonymous;u.reminders=d.reminders||{...REMINDER_DEFAULT};users=[u];me=u;chat=Array.isArray(d.chat)?d.chat:[];login(u);await refreshFromCloud();startRealtime();{const avatar=pendAv||restoreSignupAvatar(user.email);if(avatar){pendAv='';const uploaded=await uploadAvatar(avatar);if(uploaded)clearSignupAvatar()}}
  }catch(e){console.error(e);toast('Error de conexión: reintenta al volver a abrir. Tu sesión sigue guardada.');showAuth()}finally{cloudLoading=false}}
@@ -1616,7 +1553,7 @@ async function startCloud(){
  try{
   const {data:{session},error}=await sb.auth.getSession();if(error)throw error;
   if(!session?.user){showAuth();return}
-  if(recovery){showNewPassword();return}
+  
   await bootCloud(session.user);
   if(confirmed&&me?.id===session.user.id)showVerifiedWelcome()
  }catch(e){console.error('Restauración de sesión:',e);showAuth();toast('No se pudo restaurar la sesión. Revisa tu conexión.')}
