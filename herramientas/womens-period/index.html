@@ -891,20 +891,37 @@ async function openPinSession(result){
 }
 function showAuth(address=ToolsAccess.getEmail()){
  $('#app').classList.add('hide');const a=$('#auth');a.classList.remove('hide');
- a.innerHTML=accessHeader()+`<div class="authbox"><div class="card"><a href="../../" class="lk">← Herramientas Gratis</a><h2 style="margin-top:1rem">Accede con tu correo</h2><p class="muted">Ingresa tu correo y PIN. Tu perfil y progreso se cargarán desde cualquier navegador o dispositivo.</p>
- <form id="email-access"><label for="access-email">Correo electrónico</label><input id="access-email" type="email" autocomplete="email" maxlength="254" required placeholder="tu@correo.com"><label for="access-pin">PIN</label><input id="access-pin" type="password" inputmode="numeric" autocomplete="current-password" pattern="(?:[0-9]{4}|[0-9]{8,12})" maxlength="12" placeholder="Tu PIN de 4 dígitos"><p class="note">¿Primera vez? Deja el PIN vacío y pulsa Continuar para completar tu perfil y crear tu PIN.</p><button class="btn" style="width:100%;margin-top:1rem" type="submit">Continuar</button><div id="access-error" class="err" role="alert"></div></form>
- <p class="note">No te enviaremos correos ni códigos. Si tenías un perfil anterior, activa tu PIN desde el dispositivo donde aún tengas la sesión abierta.</p></div></div>`;
+ a.innerHTML=accessHeader()+`<div class="authbox"><div class="card"><a href="../../" class="lk">← Herramientas Gratis</a><h2 style="margin-top:1rem">Accede con tu correo</h2><p class="muted">Ingresa tu correo para acceder a tu perfil o crear uno nuevo.</p>
+ <form id="email-access"><label for="access-email">Correo electrónico</label><input id="access-email" type="email" autocomplete="email" maxlength="254" required placeholder="tu@correo.com"><button class="btn" style="width:100%;margin-top:1rem" type="submit">Continuar</button><div id="access-error" class="err" role="alert"></div></form>
+ <p class="note">No te enviaremos correos ni códigos. Si tenías un perfil anterior sin PIN, actívalo desde el dispositivo donde aún tengas la sesión abierta.</p></div></div>`;
  const email=$('#access-email');email.value=address||'';const form=$('#email-access'),error=$('#access-error');
  form.onsubmit=async e=>{
   e.preventDefault();if(!form.reportValidity())return;
-  const button=form.querySelector('button'),address=email.value.trim().toLowerCase(),pin=$('#access-pin').value;button.disabled=true;error.textContent='';
+  const button=form.querySelector('button'),address=email.value.trim().toLowerCase();button.disabled=true;email.readOnly=true;button.textContent='Consultando…';error.textContent='';
   try{
    const {data:current,error:sessionError}=await sb.auth.getSession();if(sessionError)throw sessionError;
    if(current.session?.user){await bootCloud(current.session.user);return}
-   if(!pin){showProfileAccess(address);return}
-   await openPinSession(await pinRequest('login',{email:address,pin}));
+   const result=await pinRequest('lookup',{email:address});
+   if(result.next==='pin'){showAccountPin(address);return}
+   if(result.next==='profile'){showProfileAccess(address);return}
+   throw Error('No se pudo comprobar el correo. Inténtalo nuevamente.');
   }catch(err){error.textContent=err?.message||'No se pudo continuar. Inténtalo nuevamente.'}
-  finally{button.disabled=false}
+  finally{button.disabled=false;email.readOnly=false;button.textContent='Continuar'}
+ };
+}
+function showAccountPin(address){
+ $('#app').classList.add('hide');const a=$('#auth');a.classList.remove('hide');
+ a.innerHTML=accessHeader()+`<div class="authbox"><div class="card"><h2>Ingresa tu PIN</h2><p class="muted">Ingresa el PIN de tu cuenta para recuperar tu progreso.</p><p id="account-email" class="note"></p>
+ <form id="pin-access"><label for="access-pin">PIN</label><input id="access-pin" type="password" inputmode="numeric" autocomplete="current-password" pattern="(?:[0-9]{4}|[0-9]{8,12})" maxlength="12" required placeholder="Tu PIN"><button class="btn" style="width:100%;margin-top:1rem" type="submit">Continuar</button><div id="access-error" class="err" role="alert"></div></form>
+ <button id="change-email" type="button" class="btn ghost sm" style="width:100%;margin-top:12px">Cambiar correo</button></div></div>`;
+ $('#account-email').textContent=address;
+ const input=$('#access-pin'),form=$('#pin-access'),back=$('#change-email'),error=$('#access-error');back.onclick=()=>showAuth(address);input.focus();
+ form.onsubmit=async e=>{
+  e.preventDefault();if(!form.reportValidity())return;
+  const button=form.querySelector('button');button.disabled=true;back.disabled=true;button.textContent='Accediendo…';error.textContent='';
+  try{await openPinSession(await pinRequest('login',{email:address,pin:input.value}))}
+  catch(err){error.textContent=err?.message||'No se pudo acceder. Inténtalo nuevamente.';input.select()}
+  finally{button.disabled=false;back.disabled=false;button.textContent='Continuar'}
  };
 }
 function showPinEnrollment(user){
