@@ -1301,17 +1301,27 @@ function vForum(){
 /* ===== Asistente IA (Gemini) ===== */
 const md=t=>{let h=esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');const L=h.split('\n');let o='',ul=false;for(const l of L){const m=l.match(/^\s*[\*\-]\s+(.*)/);if(m){if(!ul){o+='<ul>';ul=true}o+=`<li>${m[1]}</li>`}else{if(ul){o+='</ul>';ul=false}o+=l?l+'<br>':''}}return o+(ul?'</ul>':'')};
 async function askGemini(){
- const {data:{session},error:authError}=await sb.auth.getSession();
- if(authError||!session)return[false,'Tu sesión expiró. Vuelve a iniciar sesión.'];
  try{
-  const r=await fetch(BLOOD_CONFIG.url+'/functions/v1/herramientas-womens-period-assistant',{
-   method:'POST',headers:{'Content-Type':'application/json','apikey':BLOOD_CONFIG.publishableKey,'Authorization':'Bearer '+session.access_token},
-   body:JSON.stringify({messages:chat.slice(-12)})
-  });
+  const {data:{session},error:authError}=await sb.auth.getSession();
+  if(authError||!session)return[false,'No hay una sesión privada activa. Vuelve a abrir la herramienta.'];
+  const messageList=chat.slice(-12).map(m=>({role:m.role,text:String(m.text).slice(0,2000)}));
+  const send=async(token)=>{
+   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),38000);
+   try{return await fetch('/.netlify/functions/womens-period-assistant',{
+     method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},
+     body:JSON.stringify({messages:messageList}),signal:controller.signal,cache:'no-store'
+   })}finally{clearTimeout(timer)}
+  };
+  let r=await send(session.access_token);
+  if(r.status===401){
+   const {data,error}=await sb.auth.refreshSession();
+   if(error||!data.session)return[false,'No se pudo restaurar tu sesión privada. Recarga la herramienta e intenta nuevamente.'];
+   r=await send(data.session.access_token);
+  }
   const j=await r.json().catch(()=>({}));
-  if(r.ok&&typeof j.answer==='string')return[true,j.answer];
+  if(r.ok&&typeof j.answer==='string'&&j.answer.trim())return[true,j.answer];
   return[false,j.error||'El asistente no pudo responder. Intenta nuevamente.'];
- }catch(e){return[false,'No se pudo conectar con el asistente. Revisa tu internet.']}
+ }catch(e){return[false,e?.name==='AbortError'?'La consulta está tardando demasiado. Intenta nuevamente.':'No se pudo conectar con el asistente. Revisa tu internet e inténtalo otra vez.']}
 }
 function vAI(){
  const S=['¿Cómo calmo los cólicos?','¿Qué es la ventana fértil?','¿Cuándo debo ir al médico?','¿Copa o disco menstrual?'];
@@ -1320,10 +1330,10 @@ function vAI(){
  ${chat.length?'':`<div class="sugg">${S.map(s=>`<button class="chip" data-s="${s}">${s}</button>`).join('')}</div>`}
  <form class="cform" id="cf"><input id="ci" required maxlength="600" placeholder="Escribe tu duda…" aria-label="Mensaje" autocomplete="off"><button class="btn" id="sb">Enviar</button></form></div>`);
  const ms=$('#ms');ms.scrollTop=ms.scrollHeight;
- const send=async text=>{if(busy)return;busy=true;chat.push({role:'user',text});persistChat();
+ const send=async text=>{if(busy||!text)return;busy=true;const owner=me.id,submit=$('#sb');if(submit){submit.disabled=true;submit.textContent='Consultando…'}chat.push({role:'user',text});persistChat();
   ms.insertAdjacentHTML('beforeend',`<div class="m u">${esc(text)}</div><div class="m a" id="ty"><span class="dots"><span></span><span></span><span></span></span></div>`);ms.scrollTop=ms.scrollHeight;$('#ci').value='';
   const[ok,out]=await askGemini();
-  if(ok)chat.push({role:'model',text:out});else chat.pop();persistChat();busy=false;$('#ty').outerHTML=`<div class="m a">${md(out)}</div>`;ms.scrollTop=ms.scrollHeight};
+  if(me?.id===owner){if(ok)chat.push({role:'model',text:out});else chat.pop();persistChat();}busy=false;if(submit?.isConnected){submit.disabled=false;submit.textContent='Enviar'}const pending=$('#ty');if(pending&&ms.isConnected){pending.outerHTML=`<div class="m a">${md(out)}</div>`;ms.scrollTop=ms.scrollHeight}else if(me?.id===owner&&view==='ai'){vAI()}};
  $('#cf').onsubmit=e=>{e.preventDefault();send($('#ci').value.trim())};
  $('#main').querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>send(b.dataset.s))
 }
