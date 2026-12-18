@@ -672,6 +672,7 @@ h1,h2,h3,p,.muted,.card,.post{overflow-wrap:anywhere}
 .install-auth{margin:20px 0 0}
 .install-settings button{margin-top:10px}
 @media(max-width:480px){.install-inline{gap:9px;padding:11px}.install-inline img{width:36px;height:36px;flex-basis:36px}.install-inline button{width:100%}}
+.hg-back{display:inline-flex;align-items:center;padding:9px 12px;border:1px solid var(--line);border-radius:10px;font-size:.8rem;font-weight:650;color:var(--muted);text-decoration:none}.hg-back:hover{color:var(--accent);border-color:var(--accent)}.wp-sidebar-back{display:flex;margin:6px 0 9px}.wp-auth-back{position:relative;z-index:2;margin:12px 16px}.wp-mobile-back{display:none;margin-bottom:14px}@media(max-width:760px){.wp-sidebar-back{display:none}.wp-mobile-back{display:inline-flex}}
 </style>
 <meta name="theme-color" content="#e4457f">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -687,7 +688,7 @@ h1,h2,h3,p,.muted,.card,.post{overflow-wrap:anywhere}
 <body>
 <div id="loader"><div class="lw"><div class="rings"><i></i><i></i><i></i><div class="drop"></div></div><div class="brand" style="justify-content:center">Women's Period</div><p class="muted">Preparando tu espacio…</p></div></div>
 <div id="auth" class="hide"></div>
-<div id="app" class="hide"><aside><div class="brand"><b></b>Women's Period</div><a href="../../" style="display:block;padding:8px 12px;font-size:.8rem;color:var(--muted);text-decoration:none">← Herramientas Gratis</a><nav id="nav"></nav><div class="who" id="who"></div></aside><main id="main"></main></div>
+<div id="app" class="hide"><aside><div class="brand"><b></b>Women's Period</div><a href="../../" class="hg-back wp-sidebar-back">← Volver a herramientas gratuitas</a><nav id="nav"></nav><div class="who" id="who"></div></aside><main id="main"></main></div>
 
 <div id="toast"></div><div id="top-loading-bar" aria-hidden="true"></div>
 <div id="modal" class="hide" role="dialog" aria-modal="true"></div>
@@ -875,7 +876,7 @@ function deviceCountry(){
  return hints[tz]||'';
 }
 function isInstalledPWA(){return window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}
-function accessHeader(){return '<div class="hero"><div class="blob b1"></div><div class="blob b2"></div><img src="/herramientas/womens-period/favicon/app-icon.svg" alt="Logo de Women’s Period" width="64" height="64" style="position:relative;z-index:1;border-radius:16px;margin-bottom:12px;object-fit:contain"><h1>Women’s Period</h1><p>Calendario menstrual, diario, comunidad y asistente de bienestar.</p></div>'}
+function accessHeader(){return '<a class="hg-back wp-auth-back" href="../../">← Volver a herramientas gratuitas</a><div class="hero"><div class="blob b1"></div><div class="blob b2"></div><img src="/herramientas/womens-period/favicon/app-icon.svg" alt="Logo de Women’s Period" width="64" height="64" style="position:relative;z-index:1;border-radius:16px;margin-bottom:12px;object-fit:contain"><h1>Women’s Period</h1><p>Calendario menstrual, diario, comunidad y asistente de bienestar.</p></div>'}
 let pinEnrolled=false,pinSkip=false;
 async function pinRequest(action,body={},authenticated=false){
  const headers={'Content-Type':'application/json'};
@@ -891,7 +892,7 @@ async function openPinSession(result){
 }
 function showAuth(address=ToolsAccess.getEmail()){
  $('#app').classList.add('hide');const a=$('#auth');a.classList.remove('hide');
- a.innerHTML=accessHeader()+`<div class="authbox"><div class="card"><a href="../../" class="lk">← Herramientas Gratis</a><h2 style="margin-top:1rem">Accede con tu correo</h2><p class="muted">Ingresa tu correo para acceder a tu perfil o crear uno nuevo.</p>
+ a.innerHTML=accessHeader()+`<div class="authbox"><div class="card"><h2 style="margin-top:1rem">Accede con tu correo</h2><p class="muted">Ingresa tu correo para acceder a tu perfil o crear uno nuevo.</p>
  <form id="email-access"><label for="access-email">Correo electrónico</label><input id="access-email" type="email" autocomplete="email" maxlength="254" required placeholder="tu@correo.com"><button class="btn" style="width:100%;margin-top:1rem" type="submit">Continuar</button><div id="access-error" class="err" role="alert"></div></form>
  <p class="note">No te enviaremos correos ni códigos. Si tenías un perfil anterior sin PIN, actívalo desde el dispositivo donde aún tengas la sesión abierta.</p></div></div>`;
  const email=$('#access-email');email.value=address||'';const form=$('#email-access'),error=$('#access-error');
@@ -1001,7 +1002,7 @@ function shell(){
 const main=h=>{
  document.querySelector('#composer')?.remove();
  document.querySelector('#new-post-fab')?.remove();
- $('#main').innerHTML=`<section>${h}</section><footer class="site-credit">Creado gracias a <a href="https://avjcomunity.com/" target="_blank" rel="noopener noreferrer" class="avj-credit-link" aria-label="Visitar AVJ COMUNITY"><strong>AVJ COMUNITY</strong></a> 💗</footer>`;
+ $('#main').innerHTML=`<a class="hg-back wp-mobile-back" href="../../">← Volver a herramientas gratuitas</a><section>${h}</section><footer class="site-credit">Creado gracias a <a href="https://avjcomunity.com/" target="_blank" rel="noopener noreferrer" class="avj-credit-link" aria-label="Visitar AVJ COMUNITY"><strong>AVJ COMUNITY</strong></a> 💗</footer>`;
  requestAnimationFrame(()=>{observeReveal();translateUI()});
  if(!counterAnimDone){counterAnimDone=true;requestAnimationFrame(animateCounters)}
 };
