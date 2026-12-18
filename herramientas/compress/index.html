@@ -34,7 +34,7 @@
     "browserRequirements": "JavaScript enabled; modern browser with Canvas and WebAssembly",
     "inLanguage": ["es", "en"],
     "offers": {"@type":"Offer","price":"0","priceCurrency":"USD"},
-    "featureList": ["Comprimir JPG y JPEG", "Comprimir PNG", "Comprimir WebP", "Comprimir videos MP4", "Ajustar video a WhatsApp, Telegram, Signal, Messenger y correo", "Tamaño objetivo en MB o KB", "Convertir imágenes a WebP", "Descargar imágenes comprimidas en ZIP", "Procesamiento local sin enviar archivos"]
+    "featureList": ["Comprimir JPG y JPEG", "Comprimir PNG", "Comprimir WebP", "Comprimir videos MP4", "Ajustar video a WhatsApp, Telegram, Signal, Messenger y correo", "Convertir imágenes a WebP", "Descargar imágenes comprimidas en ZIP", "Procesamiento local sin enviar archivos"]
   }
   </script>
   <title>Compresor de archivos — Compresor multimedia privado</title>
@@ -92,6 +92,7 @@
     @keyframes spin { to { transform: rotate(360deg); } }
     input[type="range"] { accent-color: #8b5cf6; }
     video, img { max-width: 100%; }
+    .hg-back{display:inline-flex;align-items:center;gap:8px;padding:9px 14px;border:1px solid rgba(139,92,246,.28);border-radius:12px;color:#c4b5fd;font-size:.86rem;font-weight:650;margin-bottom:22px;text-decoration:none}.hg-back:hover{background:rgba(139,92,246,.13)}html:not(.dark) .hg-back{color:#6d28d9}#videoDrop,#imageDrop{min-height:200px}#videoDrop:focus-visible,#imageDrop:focus-visible{outline:3px solid #a78bfa;outline-offset:4px}#imageSummary,#videoStatus{overflow-wrap:anywhere}#clearImagesBtn:disabled{opacity:.5}@media(max-width:480px){.hg-back{margin-bottom:16px}#videoDrop,#imageDrop{min-height:0;padding:24px 12px}.preview-before-after img{height:110px}}
   </style>
 <link rel="stylesheet" href="../../assets/theme.css"></head>
 
@@ -99,12 +100,10 @@
   <header class="sticky top-0 z-40 border-b border-white/5 bg-zinc-950/70 backdrop-blur-xl">
     <div class="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-6">
       <button id="brandBtn" class="flex items-center gap-3 text-left">
-        <div class="h-11 w-11 overflow-hidden rounded-2xl border border-violet-500/30 bg-zinc-900 shadow-glow">
-          
-        </div>
+        <div class="h-11 w-11 grid place-items-center rounded-2xl bg-violet-500/20 text-violet-300 border border-violet-500/30 shadow-glow" aria-hidden="true"><svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4l6 6M20 4l-6 6M4 20l6-6m10 6-6-6M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/></svg></div>
         <div>
           <p class="font-semibold tracking-tight">Compresor de archivos</p>
-          <p class="text-xs text-zinc-500">Privado · Local · Sin backend</p>
+          <p class="text-xs text-zinc-500">Imágenes y videos</p>
         </div>
       </button>
       <div class="flex items-center gap-2">
@@ -115,7 +114,8 @@
     </div>
   </header>
 
-  <main class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:py-12">
+  <main class="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:py-9">
+    <a class="hg-back" href="../../">← Volver a herramientas gratuitas</a>
     <!-- HOME -->
     <section id="view-home" class="view active">
       <div class="mx-auto max-w-5xl text-center">
@@ -124,11 +124,11 @@
           100% gratis · Sin registro · Sin subir archivos
         </div>
         <h1 class="mx-auto max-w-4xl text-4xl font-bold tracking-tight text-white sm:text-6xl">
-          Comprime multimedia
+          Comprime imágenes y videos
           <span class="bg-gradient-to-r from-violet-400 to-fuchsia-400 bg-clip-text text-transparent">sin perder privacidad</span>
         </h1>
         <p class="mx-auto mt-5 max-w-2xl text-base leading-7 text-zinc-400 sm:text-lg">
-          Comprime videos e imágenes <strong class="text-zinc-200">gratis y sin registro</strong>, directamente en tu navegador. Sin cuentas, sin subir archivos y sin backend.
+          Comprime videos e imágenes <strong class="text-zinc-200">gratis y sin registro</strong>, directamente en tu navegador. Tus archivos permanecen en tu dispositivo.
         </p>
         <div class="mt-10 grid gap-4 md:grid-cols-2">
           <button data-nav="video" class="group glass rounded-3xl p-7 text-left transition hover:-translate-y-1 hover:border-violet-500/40 hover:shadow-glow">
@@ -136,7 +136,7 @@
               <svg viewBox="0 0 24 24" class="h-7 w-7" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="14" height="14" rx="3"/><path d="m17 10 4-2v8l-4-2z"/></svg>
             </div>
             <h2 class="text-xl font-semibold">Comprimir Video</h2>
-            <p class="mt-2 text-sm leading-6 text-zinc-400">Comprime MP4, MOV y WebM, o ajústalo al límite de WhatsApp, Telegram, correo o un tamaño exacto.</p>
+            <p class="mt-2 text-sm leading-6 text-zinc-400">Comprime MP4, MOV y WebM, o ajústalo al límite de WhatsApp, Telegram, correo.</p>
             <div class="mt-6 flex items-center gap-2 text-sm font-medium text-violet-300">Abrir compresor <span class="transition-transform group-hover:translate-x-1">→</span></div>
           </button>
           <button data-nav="image" class="group glass rounded-3xl p-7 text-left transition hover:-translate-y-1 hover:border-sky-500/40">
@@ -144,11 +144,11 @@
               <svg viewBox="0 0 24 24" class="h-7 w-7" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m4 17 5-5 4 4 2-2 5 4"/></svg>
             </div>
             <h2 class="text-xl font-semibold">Comprimir Imagen</h2>
-            <p class="mt-2 text-sm leading-6 text-zinc-400">Procesamiento instantáneo con Canvas, conversión y descarga ZIP.</p>
+            <p class="mt-2 text-sm leading-6 text-zinc-400">Comprime varias fotos a la vez, elige el formato y descarga tus resultados.</p>
             <div class="mt-6 flex items-center gap-2 text-sm font-medium text-sky-300">Abrir compresor <span class="transition-transform group-hover:translate-x-1">→</span></div>
           </button>
         </div>
-        <div class="mt-6 grid gap-3 sm:grid-cols-3">
+        <div class="mt-6 grid gap-3 sm:grid-cols-2">
           <div class="rounded-2xl border border-white/5 bg-white/[.025] p-4 text-left">
             <p class="text-sm font-medium text-zinc-200">100% local</p>
             <p class="mt-1 text-xs leading-5 text-zinc-500">Los archivos permanecen en tu dispositivo.</p>
@@ -156,10 +156,6 @@
           <div class="rounded-2xl border border-white/5 bg-white/[.025] p-4 text-left">
             <p class="text-sm font-medium text-zinc-200">Sin límites artificiales</p>
             <p class="mt-1 text-xs leading-5 text-zinc-500">El límite real depende de la memoria de tu navegador.</p>
-          </div>
-          <div class="rounded-2xl border border-white/5 bg-white/[.025] p-4 text-left">
-            <p class="text-sm font-medium text-zinc-200">Sin instalación</p>
-            <p class="mt-1 text-xs leading-5 text-zinc-500">Ideal para Netlify o cualquier hosting estático.</p>
           </div>
         </div>
       </div>
@@ -171,7 +167,7 @@
         <div>
           <button data-nav="home" class="mb-3 text-sm text-zinc-500 hover:text-white">← Volver</button>
           <h1 class="text-3xl font-bold tracking-tight">Comprimir video</h1>
-          <p class="mt-2 text-sm text-zinc-400">Procesamiento local con FFmpeg.wasm. La primera carga descarga el motor WebAssembly.</p>
+          <p class="mt-2 text-sm text-zinc-400">Selecciona tu video, elige la calidad y descarga el resultado. El primer uso puede tardar un poco más.</p>
         </div>
       </div>
 
@@ -181,7 +177,7 @@
 
       <div class="grid gap-6 lg:grid-cols-[1.05fr_.95fr]">
         <div class="space-y-5">
-          <div id="videoDrop" class="glass cursor-pointer rounded-3xl border-2 border-dashed border-white/10 p-8 text-center transition">
+          <div id="videoDrop" role="button" tabindex="0" aria-label="Seleccionar video" class="glass cursor-pointer rounded-3xl border-2 border-dashed border-white/10 p-8 text-center transition">
             <input id="videoInput" type="file" class="hidden" accept="video/*,.mov,.mkv,.avi,.m4v" />
             <div class="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-violet-500/15 text-violet-300">
               <svg viewBox="0 0 24 24" class="h-7 w-7" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 16V4m0 0L7 9m5-5 5 5"/><path d="M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg>
@@ -206,7 +202,7 @@
           <div class="glass rounded-3xl p-5">
             <div class="grid gap-5 sm:grid-cols-2">
               <div>
-                <label class="mb-2 block text-sm font-medium">Preset de calidad</label>
+                <label class="mb-2 block text-sm font-medium">Calidad de salida</label>
                 <select id="videoPreset" class="w-full rounded-xl border border-white/10 bg-zinc-900 px-3 py-3 text-sm outline-none focus:border-violet-500">
                   <option value="high">Alta calidad</option>
                   <option value="medium" selected>Media — recomendado</option>
@@ -228,7 +224,7 @@
             <div class="mt-5">
               <label class="mb-2 block text-sm font-medium">Ajustar a un tamaño máximo</label>
               <select id="videoTarget" class="w-full rounded-xl border border-white/10 bg-zinc-900 px-3 py-3 text-sm outline-none focus:border-violet-500">
-                <option value="">Sin límite (usar preset de calidad)</option>
+                <option value="">Automático (según calidad)</option>
                 <optgroup label="Mensajería">
                   <option value="25">Messenger — 25 MB</option>
                   <option value="16">WhatsApp — 16 MB</option>
@@ -241,40 +237,9 @@
                   <option value="50">GMX — 50 MB</option>
                 </optgroup>
               </select>
-              <div id="videoCustomSizeBox" class="mt-4">
-                <label class="mb-2 block text-sm font-medium">O escribe el tamaño exacto que quieres (MB o KB)</label>
-                <div class="grid grid-cols-[1fr_auto] gap-2">
-                  <input id="videoCustomValue" type="number" min="1" step="any" placeholder="Ej: 8 (si lo llenas, tiene prioridad)"
-                    class="w-full rounded-xl border border-white/10 bg-zinc-900 px-3 py-2.5 text-sm outline-none focus:border-violet-500" />
-                  <select id="videoCustomUnit" class="rounded-xl border border-white/10 bg-zinc-900 px-3 py-2.5 text-sm outline-none focus:border-violet-500">
-                    <option value="mb">MB</option>
-                    <option value="kb">KB</option>
-                  </select>
-                </div>
-              </div>
-              <p class="mt-2 text-xs leading-5 text-zinc-500">Calcula el bitrate según la duración del video y reintenta automáticamente si el resultado se pasa. Los correos suelen sumar ~33% por la codificación del adjunto: si falla, elige un límite menor.</p>
             </div>
 
-            <details open class="mt-5 rounded-2xl border border-white/5 bg-black/10">
-              <summary class="cursor-pointer px-4 py-3 text-sm font-medium text-zinc-300">Opciones avanzadas</summary>
-              <div class="grid gap-4 border-t border-white/5 p-4 sm:grid-cols-2">
-                <div>
-                  <label class="mb-2 block text-xs text-zinc-400">Bitrate de video personalizado</label>
-                  <input id="videoBitrate" type="number" min="150" max="20000" placeholder="Automático (kbps)"
-                    class="w-full rounded-xl border border-white/10 bg-zinc-900 px-3 py-2.5 text-sm outline-none focus:border-violet-500" />
-                </div>
-                <div>
-                  <label class="mb-2 block text-xs text-zinc-400">FPS máximo</label>
-                  <select id="videoFps" class="w-full rounded-xl border border-white/10 bg-zinc-900 px-3 py-2.5 text-sm outline-none focus:border-violet-500">
-                    <option value="original">Mantener</option>
-                    <option value="30">30 FPS</option>
-                    <option value="24">24 FPS</option>
-                  </select>
-                </div>
-              </div>
-            </details>
-
-            <button id="compressVideoBtn" class="mt-5 flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-violet-600 to-fuchsia-600 px-5 py-3.5 text-sm font-semibold text-white shadow-lg shadow-violet-950/30 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40">
+            <button id="compressVideoBtn" disabled class="mt-5 flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-violet-600 to-fuchsia-600 px-5 py-3.5 text-sm font-semibold text-white shadow-lg shadow-violet-950/30 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40">
               <span id="videoBtnSpinner" class="spinner hidden"></span>
               <span id="videoBtnText">Comprimir video</span>
             </button>
@@ -321,12 +286,12 @@
       <div class="mb-7">
         <button data-nav="home" class="mb-3 text-sm text-zinc-500 hover:text-white">← Volver</button>
         <h1 class="text-3xl font-bold tracking-tight">Comprimir imágenes</h1>
-        <p class="mt-2 text-sm text-zinc-400">Compresión instantánea con Canvas. Puedes procesar varias imágenes a la vez.</p>
+        <p class="mt-2 text-sm text-zinc-400">Selecciona una o varias imágenes, ajusta la calidad y descarga el resultado.</p>
       </div>
 
       <div class="grid gap-6 lg:grid-cols-[.9fr_1.1fr]">
         <div class="space-y-5">
-          <div id="imageDrop" class="glass cursor-pointer rounded-3xl border-2 border-dashed border-white/10 p-8 text-center transition">
+          <div id="imageDrop" role="button" tabindex="0" aria-label="Seleccionar imágenes" class="glass cursor-pointer rounded-3xl border-2 border-dashed border-white/10 p-8 text-center transition">
             <input id="imageInput" type="file" class="hidden" multiple accept="image/jpeg,image/png,image/webp" />
             <div class="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-sky-500/15 text-sky-300">
               <svg viewBox="0 0 24 24" class="h-7 w-7" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m4 17 5-5 4 4 2-2 5 4"/><circle cx="9" cy="9" r="2"/></svg>
@@ -353,7 +318,7 @@
                 <option value="jpeg">Convertir a JPEG</option>
               </select>
             </div>
-            <p class="mt-2 text-xs leading-5 text-zinc-500">Automático compara WebP y JPEG con el original, y elige el archivo más ligero. En PNG la calidad del deslizador no reduce el peso a menos que conviertas a un formato con pérdida.</p>
+            <p class="mt-2 text-xs leading-5 text-zinc-500">El modo automático busca el archivo más ligero. Elige Mantener original para conservar el formato.</p>
             <div class="mt-5">
               <label class="mb-2 block text-sm font-medium">Ancho máximo opcional</label>
               <select id="imageMaxWidth" class="w-full rounded-xl border border-white/10 bg-zinc-900 px-3 py-3 text-sm outline-none focus:border-violet-500">
@@ -365,7 +330,7 @@
                 <option value="1080">1080 px</option>
               </select>
             </div>
-            <button id="processImagesBtn" class="mt-5 flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-sky-600 to-violet-600 px-5 py-3.5 text-sm font-semibold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40">
+            <button id="processImagesBtn" disabled class="mt-5 flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-sky-600 to-violet-600 px-5 py-3.5 text-sm font-semibold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40">
               <span id="imageBtnSpinner" class="spinner hidden"></span>
               <span id="imageBtnText">Comprimir imágenes</span>
             </button>
@@ -378,6 +343,7 @@
               <p class="text-sm font-medium">Resultados</p>
               <p id="imageSummary" class="mt-1 text-xs text-zinc-500">Aún no hay imágenes procesadas.</p>
             </div>
+            <button id="clearImagesBtn" type="button" class="hidden rounded-xl border border-white/10 px-3 py-2 text-xs font-semibold hover:bg-white/10">Limpiar</button>
             <button id="downloadZipBtn" class="hidden rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-xs font-semibold hover:bg-white/10">Descargar todo en ZIP</button>
           </div>
           <div id="imageResults" class="space-y-4"></div>
@@ -408,7 +374,7 @@
         </article>
         <article>
           <h3 class="text-sm font-semibold">¿Se pueden comprimir videos para WhatsApp, Telegram o correo?</h3>
-          <p class="mt-2 text-sm leading-6 text-zinc-400">Sí. Elige el límite de tu app (WhatsApp 16 MB, Telegram 50 MB, Signal 10 MB, Messenger 25 MB, Gmail 25 MB, Outlook 10 MB…) o escribe un tamaño exacto en MB o KB. El resultado depende de la duración del video.</p>
+          <p class="mt-2 text-sm leading-6 text-zinc-400">Sí. Elige el límite de tu app (WhatsApp 16 MB, Telegram 50 MB, Signal 10 MB, Messenger 25 MB, Gmail 25 MB, Outlook 10 MB…). El resultado depende de la duración del video.</p>
         </article>
         <article lang="en">
           <h3 class="text-sm font-semibold">Free online image and video compressor</h3>
@@ -530,9 +496,10 @@
     function bindDropZone(zone, input, handler) {
       ['dragenter','dragover'].forEach(evt => zone.addEventListener(evt, e => { e.preventDefault(); zone.classList.add('drop-active'); }));
       ['dragleave','drop'].forEach(evt => zone.addEventListener(evt, e => { e.preventDefault(); zone.classList.remove('drop-active'); }));
-      zone.addEventListener('click', () => input.click());
-      input.addEventListener('change', () => handler([...input.files]));
-      zone.addEventListener('drop', e => handler([...e.dataTransfer.files]));
+      zone.addEventListener('click', e => { if(e.target!==input&&!input.disabled)input.click(); });
+      zone.addEventListener('keydown', e => {if(e.target===zone&&(e.key==='Enter'||e.key===' ')){e.preventDefault();if(!input.disabled)input.click();}});
+      input.addEventListener('change', () => {if(!input.disabled)handler([...input.files]);input.value='';});
+      zone.addEventListener('drop', e => {if(!input.disabled)handler([...e.dataTransfer.files]);});
     }
 
     // ---------------------------
@@ -579,6 +546,7 @@
         return;
       }
       selectedVideo = file;
+      $('compressVideoBtn').disabled=false;
       $('videoFileName').textContent = file.name;
       $('videoFileMeta').textContent = `${formatBytes(file.size)} · ${file.type || 'video'}`;
       $('videoFileCard').classList.remove('hidden');
@@ -593,6 +561,7 @@
     $('clearVideoBtn').addEventListener('click', e => {
       e.stopPropagation();
       selectedVideo = null;
+      $('compressVideoBtn').disabled=true;
       revokeIfBlob(videoOriginalUrl); videoOriginalUrl = null;
       $('videoOriginalPreview').removeAttribute('src');
       $('videoInput').value = '';
@@ -633,12 +602,6 @@
 
     // 1 MB = 1024*1024 bytes (criterio conservador); 1 KB = 1024 bytes
     function getTargetBytes() {
-      const raw = $('videoCustomValue').value.trim();
-      if (raw !== '') {
-        const n = Number(raw);
-        if (!(n > 0)) throw new Error('Escribe un tamaño personalizado válido (mayor que 0).');
-        return Math.floor(n * ($('videoCustomUnit').value === 'kb' ? 1024 : 1024 * 1024));
-      }
       const v = $('videoTarget').value;
       return v ? Number(v) * 1024 * 1024 : null;
     }
@@ -660,15 +623,13 @@
       }
 
       const btn = $('compressVideoBtn');
-      btn.disabled = true;
+      btn.disabled = true; $('videoInput').disabled=true; $('clearVideoBtn').disabled=true;
       $('videoBtnSpinner').classList.remove('hidden');
       $('videoBtnText').textContent = 'Procesando…';
       resetVideoResult();
 
       const preset = VIDEO_PRESETS[$('videoPreset').value];
-      const customBitrate = Number($('videoBitrate').value);
       const resolution = $('videoResolution').value;
-      const fps = $('videoFps').value;
 
       const inputExt = (selectedVideo.name.split('.').pop() || 'mp4').toLowerCase().replace(/[^a-z0-9]/g, '') || 'mp4';
       const stamp = Date.now();
@@ -697,13 +658,10 @@
           const args = ['-y', '-i', inputName, '-map_metadata', '-1'];
           const vf = getScaleFilter(plan ? plan.res : resolution);
           if (vf) args.push('-vf', vf);
-          if (fps !== 'original') args.push('-r', fps);
           args.push('-c:v', 'libx264', '-preset', 'veryfast');
 
           if (plan) {
             args.push('-b:v', `${plan.videoK}k`, '-maxrate', `${Math.round(plan.videoK * 1.1)}k`, '-bufsize', `${plan.videoK * 2}k`);
-          } else if (customBitrate >= 150) {
-            args.push('-b:v', `${Math.round(customBitrate)}k`, '-maxrate', `${Math.round(customBitrate * 1.25)}k`, '-bufsize', `${Math.round(customBitrate * 2)}k`);
           } else {
             args.push('-crf', String(preset.crf));
           }
@@ -750,7 +708,7 @@
 
         $('videoResult').classList.remove('hidden');
         setVideoProgress(100, 'Compresión completada.');
-        showSocialModal();
+
 
       } catch (err) {
         console.error(err);
@@ -762,7 +720,8 @@
         }
         alert(`No se pudo comprimir el video.\n\n${msg}\n\nConsejo: prueba con un archivo más pequeño o usa Chrome/Edge actualizado.`);
       } finally {
-        btn.disabled = false;
+        btn.disabled = !selectedVideo; $('videoInput').disabled=false; $('clearVideoBtn').disabled=false;
+        try{if(ffmpeg)ffmpeg.exit()}catch(_){} ffmpeg=null;ffmpegLoaded=false;
         $('videoBtnSpinner').classList.add('hidden');
         $('videoBtnText').textContent = 'Comprimir video';
       }
@@ -789,6 +748,7 @@
         return;
       }
       selectedImages = valid;
+      $('processImagesBtn').disabled=false;$('clearImagesBtn').classList.remove('hidden');
       clearOriginalImagePreviews();
       for (const file of valid.slice(0, 12)) {
         const url = URL.createObjectURL(file);
@@ -814,6 +774,7 @@
     }
 
     bindDropZone($('imageDrop'), $('imageInput'), setSelectedImages);
+    $('clearImagesBtn').addEventListener('click',()=>{selectedImages=[];processedImages.forEach(item=>{revokeIfBlob(item.url);revokeIfBlob(item.originalUrl)});processedImages=[];clearOriginalImagePreviews();$('imageSelectedPreview').classList.add('hidden');$('imageResults').replaceChildren();$('imageSummary').textContent='Selecciona imágenes para empezar.';$('processImagesBtn').disabled=true;$('clearImagesBtn').classList.add('hidden');$('downloadZipBtn').classList.add('hidden');});
 
     function canvasToBlob(canvas, type, quality) {
       return new Promise((resolve, reject) => {
@@ -886,6 +847,7 @@
           c.drawImage(canvas, 0, 0);
         }
         const blob = await canvasToBlob(targetCanvas, candidateMime, quality);
+        if(targetCanvas!==canvas){targetCanvas.width=0;targetCanvas.height=0;}
         if (blob.type !== candidateMime) continue;
         candidates.push({ blob, mime: candidateMime });
       }
@@ -894,6 +856,7 @@
         chosenMime = candidates[0].mime;
         chosenBlob = candidates[0].blob;
       }
+      canvas.width=0;canvas.height=0;
       if (!chosenBlob) throw new Error('Este navegador no admite el formato elegido.');
       if (format === 'auto' && file.size <= chosenBlob.size && scale === 1) {
         return { blob: file, width, height, mime: file.type, preserved: true };
@@ -910,7 +873,7 @@
       result.className = 'glass overflow-hidden rounded-3xl';
 
       result.innerHTML = `
-        <div class="grid md:grid-cols-[180px_1fr]">
+        <div class="grid md:grid-cols-[minmax(230px,1fr)_minmax(210px,1fr)]">
           <div class="bg-black/30 p-3">
             <div class="preview-before-after">
               <div><p class="mb-2 text-center text-[11px] text-zinc-400">Antes</p><img src="${item.originalUrl}" alt="Antes" /></div>
@@ -950,7 +913,7 @@
       }
 
       const btn = $('processImagesBtn');
-      btn.disabled = true;
+      btn.disabled = true; $('imageInput').disabled=true; $('clearImagesBtn').disabled=true;
       $('imageBtnSpinner').classList.remove('hidden');
       $('imageBtnText').textContent = 'Procesando…';
 
@@ -992,13 +955,13 @@
           `${processedImages.length} procesada(s) · ${formatBytes(originalTotal)} → ${formatBytes(compressedTotal)} · ${saving >= 0 ? saving.toFixed(1) + '% menos' : Math.abs(saving).toFixed(1) + '% más grande'}`;
 
         if (processedImages.length > 1) $('downloadZipBtn').classList.remove('hidden');
-        if (processedImages.length) showSocialModal();
+
       } catch (err) {
         console.error(err);
         alert(`No se pudieron procesar todas las imágenes.\n\n${err?.message || err}`);
         $('imageSummary').textContent = 'Ocurrió un error durante el procesamiento.';
       } finally {
-        btn.disabled = false;
+        btn.disabled = !selectedImages.length; $('imageInput').disabled=false; $('clearImagesBtn').disabled=false;
         $('imageBtnSpinner').classList.add('hidden');
         $('imageBtnText').textContent = 'Comprimir imágenes';
       }
