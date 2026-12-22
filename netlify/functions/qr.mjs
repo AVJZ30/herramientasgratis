@@ -1,5 +1,6 @@
 import { getStore } from '@netlify/blobs';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID, createHash, scrypt, timingSafeEqual } from 'node:crypto';
+import { promisify } from 'node:util';
 const SUPABASE_URL = 'https://ijpvdezhakwflydbjchb.supabase.co';
 const PUBLIC_KEY = 'sb_publishable_W62apV8zQIQuWwm-IBkk4g_IZduW9Aa';
 const ID = /^[A-Za-z0-9_-]{16}$/;
@@ -17,20 +18,98 @@ function design(value={}){
   const hex=(v,f)=>typeof v==='string'&&/^#[\da-f]{6}$/i.test(v)?v:f;
   return {fg:hex(value.fg,'#171727'),bg:hex(value.bg,'#ffffff'),accent:hex(value.accent,'#7154dc'),style:['square','round','dots','diamond','soft'].includes(value.style)?value.style:'square',frame:['plain','badge','outline'].includes(value.frame)?value.frame:'plain',label:typeof value.label==='string'?value.label.slice(0,45):''};
 }
+const COOKIE='__Host-qr_session', SESSION_SECONDS=30*24*3600;
+const digest=value=>createHash('sha256').update(value).digest('hex');
+const derive=promisify(scrypt);
+const authStore=()=>getStore({name:'qr-auth-v1',consistency:'strong'});
+const cookieValue=req=>{const value=(req.headers.get('cookie')||'').split(';').map(p=>p.trim()).find(p=>p.startsWith(COOKIE+'='))?.slice(COOKIE.length+1)||'';return /^[a-f0-9]{64}$/.test(value)?value:'';};
+const cookieHeader=(token='',seconds=SESSION_SECONDS)=>COOKIE+'='+token+'; Path=/; Max-Age='+seconds+'; Secure; HttpOnly; SameSite=Strict';
+function authJson(data,status=200,cookie=''){return new Response(JSON.stringify(data),{status,headers:{...headers,...(cookie?{'set-cookie':cookie}:{})}});}
+function sameOrigin(request){const origin=request.headers.get('origin');if(origin&&origin!==new URL(request.url).origin)fail('Origen no permitido.',403);}
+async function activeSession(request,store=authStore()){
+ const token=cookieValue(request);if(!token)return null;
+ const key='session/'+digest(token),session=await store.get(key,{type:'json'});
+ if(!session||session.expires<=Date.now())return null;
+ return session;
+}
+async function oldUser(request){
+ const auth=request.headers.get('authorization')||'';
+ if(!/^Bearer [^\s]+$/.test(auth))return null;
+ const res=await fetch(SUPABASE_URL+'/auth/v1/user',{headers:{apikey:PUBLIC_KEY,authorization:auth},signal:AbortSignal.timeout(8000)});
+ if(!res.ok)return null;
+ const user=await res.json();if(!/^[a-f0-9-]{36}$/i.test(user.id||'')||user.is_anonymous||!user.email_confirmed_at)return null;
+ return user;
+}
+async function rate(store,key,limit,windowMs){
+ const id='rate/'+digest(key),bucket=Math.floor(Date.now()/windowMs);
+ for(let i=0;i<6;i++){
+  const prev=await store.getWithMetadata(id,{type:'json'});
+  const count=prev?.data?.bucket===bucket?prev.data.count:0;
+  if(count>=limit)fail('Demasiados intentos. Intenta más tarde.',429);
+  const changed=await store.setJSON(id,{bucket,count:count+1},prev?{onlyIfMatch:prev.etag}:{onlyIfNew:true});
+  if(changed.modified)return;
+ }
+ fail('Intenta nuevamente en unos segundos.',429);
+}
+async function verifyPin(pin,salt){return Buffer.from(await derive(pin,Buffer.from(salt,'hex'),32,{N:32768,r:8,p:1,maxmem:64*1024*1024}));}
+async function issueSession(store,account,request){
+ const old=cookieValue(request);if(old)await store.delete('session/'+digest(old));
+ const token=randomBytes(32).toString('hex');
+ const entry={id:account.id,email:account.email,expires:Date.now()+SESSION_SECONDS*1000};
+ await store.setJSON('session/'+digest(token),entry);
+ return authJson({user:{id:entry.id,email:entry.email}},200,cookieHeader(token));
+}
+async function authHandler(request,action,context){
+ const store=authStore();sameOrigin(request);
+ if(action==='session'){
+  if(request.method!=='GET')fail('Método no permitido.',405);
+  const current=await activeSession(request,store);return authJson({user:current?{id:current.id,email:current.email}:null});
+ }
+ if(request.method!=='POST')fail('Método no permitido.',405);
+ if(action==='logout'){
+  const token=cookieValue(request);if(token)await store.delete('session/'+digest(token));
+  return authJson({ok:true},200,cookieHeader('',0));
+ }
+ if(!['login','register'].includes(action))fail('Operación no válida.',404);
+ const ip=context?.ip||request.headers.get('x-nf-client-connection-ip')||'unknown';
+ await rate(store,'ip:'+ip,60,15*60*1000);
+ if(Number(request.headers.get('content-length')||0)>2048)fail('Solicitud demasiado grande.',413);
+ const raw=await request.text();if(Buffer.byteLength(raw)>2048)fail('Solicitud demasiado grande.',413);
+ let body;try{body=JSON.parse(raw);}catch{fail('Solicitud inválida.');}
+ const email=typeof body?.email==='string'?body.email.trim().toLowerCase():'',pin=typeof body?.pin==='string'?body.pin:'';
+ if(email.length>254||!/^\S+@[^\s@]+\.[^\s@]+$/.test(email))fail('Ingresa un correo válido.');
+ if(!/^\d{8}$/.test(pin))fail('El PIN debe tener 8 dígitos.');
+ await rate(store,'email:'+email,10,15*60*1000);
+ const key='account/'+digest(email);
+ let account=await store.get(key,{type:'json'});
+ if(action==='register'){
+  await rate(store,'register:'+ip,15,60*60*1000);
+  if(account)fail('Ya existe una cuenta con ese correo. Selecciona Iniciar sesión.',409);
+  if(/^(\d)\1{7}$/.test(pin)||['12345678','87654321','01234567','12312312'].includes(pin))fail('Elige un PIN menos predecible.');
+  const legacy=await oldUser(request);
+  if(legacy&&String(legacy.email||'').toLowerCase()!==email)fail('Usa el correo de tu sesión anterior para conservar tus QR.');
+  const salt=randomBytes(16).toString('hex'),hash=(await verifyPin(pin,salt)).toString('hex');
+  account={id:legacy?.id||randomUUID(),email,salt,hash,created:new Date().toISOString()};
+  const written=await store.setJSON(key,account,{onlyIfNew:true});
+  if(!written.modified)fail('Ya existe una cuenta con ese correo. Inicia sesión.',409);
+ }else{
+  const candidate=await verifyPin(pin,account?.salt||'00000000000000000000000000000000');
+  const expected=Buffer.from(account?.hash||'00'.repeat(32),'hex');
+  if(!account||expected.length!==candidate.length||!timingSafeEqual(expected,candidate))fail('Correo o PIN incorrecto.',401);
+ }
+ return issueSession(store,account,request);
+}
 async function owner(request){
-  const auth=request.headers.get('authorization')||'';
-  if(!/^Bearer [^\s]+$/.test(auth))fail('Inicia sesión para administrar tus QR.',401);
-  const res=await fetch(SUPABASE_URL+'/auth/v1/user',{headers:{apikey:PUBLIC_KEY,authorization:auth},signal:AbortSignal.timeout(8000)});
-  if(!res.ok)fail('Sesión no válida o expirada.',401);
-  const user=await res.json();
-  if(!/^[a-f0-9-]{36}$/i.test(user.id||'')||user.is_anonymous||!user.email_confirmed_at)fail('Verifica tu correo para administrar tus QR.',403);
-  return user.id;
+ const session=await activeSession(request);if(session)return session.id;
+ const user=await oldUser(request);if(user)return user.id;
+ fail('Inicia sesión para administrar tus QR.',401);
 }
 function safeRecord(record){const {owner,...data}=record;return data;}
-export default async function handler(request){
+export default async function handler(request,context){
   try{
     const store=getStore({name:'qr-dynamic-v1',consistency:'strong'});
     const url=new URL(request.url);
+    const action=url.searchParams.get('auth');if(action!==null)return await authHandler(request,action,context);
     const scan=url.searchParams.get('scan');
     if(scan!==null){
       if(!['GET','HEAD'].includes(request.method))return json({error:'Método no permitido.'},405);
@@ -41,6 +120,7 @@ export default async function handler(request){
       return new Response(null,{status:302,headers:{location:destination(record.destination),'cache-control':'no-store, max-age=0','referrer-policy':'no-referrer'}});
     }
     if(!['GET','POST','PATCH','DELETE'].includes(request.method))return json({error:'Método no permitido.'},405);
+    sameOrigin(request);
     const uid=await owner(request),prefix='owner/'+uid+'/';
     const id=url.searchParams.get('id');
     if(request.method==='GET'){

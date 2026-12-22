@@ -2,7 +2,8 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 const rows=new Map();
-const store={get:async k=>rows.get(k)||null,setJSON:async(k,v)=>rows.set(k,structuredClone(v)),delete:async k=>rows.delete(k),list:async({prefix})=>({blobs:[...rows.keys()].filter(k=>k.startsWith(prefix)).map(key=>({key}))})};
+const versions=new Map();
+const store={get:async k=>rows.get(k)||null,getWithMetadata:async k=>rows.has(k)?{data:structuredClone(rows.get(k)),etag:String(versions.get(k))}:null,setJSON:async(k,v,o={})=>{if(o.onlyIfNew&&rows.has(k)||o.onlyIfMatch&&String(versions.get(k))!==o.onlyIfMatch)return {modified:false};rows.set(k,structuredClone(v));versions.set(k,(versions.get(k)||0)+1);return {modified:true};},delete:async k=>rows.delete(k),list:async({prefix})=>({blobs:[...rows.keys()].filter(k=>k.startsWith(prefix)).map(key=>({key}))})};
 globalThis.__testStore=store;
 globalThis.fetch=async(_url,options)=>{const token=options.headers.authorization;const ids={ 'Bearer one':'11111111-1111-1111-1111-111111111111','Bearer two':'22222222-2222-2222-2222-222222222222'};return new Response(JSON.stringify({id:ids[token],email_confirmed_at:'2026-01-01'}),{status:ids[token]?200:401});};
 const file=await readFile(new URL('../netlify/functions/qr.mjs',import.meta.url),'utf8');
@@ -25,4 +26,16 @@ test('dynamic id remains constant, owner isolation, pause and delete',async()=>{
  await req('PATCH','one',{name:'Menu 2',destination:'https://example.com/b',active:false},'?id='+id);assert.equal((await scan()).status,404);
  await req('PATCH','one',{name:'Menu 2',destination:'https://example.com/b',active:true},'?id='+id);assert.equal((await scan()).status,302);
  assert.equal((await req('DELETE','one',null,'?id='+id)).status,200);assert.equal((await scan()).status,404);
+});
+
+test('email and PIN registration and login without email verification',async()=>{
+ const request=(action,body,cookie='')=>handler(new Request('https://example.com/.netlify/functions/qr?auth='+action,{method:body?'POST':'GET',headers:{...(cookie?{cookie}:{}),...(body?{'content-type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})}),{ip:'192.0.2.42'});
+ const credentials={email:'tester@example.com',pin:'80629314'};
+ let r=await request('register',credentials);assert.equal(r.status,200);const {user}=await r.json();const cookie=r.headers.get('set-cookie').split(';')[0];assert.match(cookie,/^__Host-qr_session=[a-f0-9]{64}$/);assert.match(r.headers.get('set-cookie'),/HttpOnly/);
+ assert.equal((await request('session',null,cookie)).status,200);assert.equal((await (await request('session',null,cookie)).json()).user.id,user.id);
+ assert.equal((await request('login',{...credentials,pin:'80529314'})).status,401);assert.equal((await request('register',credentials)).status,409);
+ const qr=await handler(new Request('https://example.com/.netlify/functions/qr',{method:'POST',headers:{cookie,'content-type':'application/json'},body:JSON.stringify({name:'PIN QR',destination:'https://example.com/qr'})}));assert.equal(qr.status,201);
+ r=await request('logout',{},cookie);assert.equal(r.status,200);assert.equal((await (await request('session',null,cookie)).json()).user,null);
+ r=await request('login',credentials);assert.equal(r.status,200);const next=r.headers.get('set-cookie').split(';')[0];
+ const list=await handler(new Request('https://example.com/.netlify/functions/qr',{headers:{cookie:next}}));assert.equal(list.status,200);assert.equal((await list.json()).items.length,1);
 });

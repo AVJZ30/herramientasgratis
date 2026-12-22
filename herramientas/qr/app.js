@@ -4,7 +4,7 @@ const API='/.netlify/functions/qr';
 const project='https://ijpvdezhakwflydbjchb.supabase.co';
 const publishable='sb_publishable_W62apV8zQIQuWwm-IBkk4g_IZduW9Aa';
 const defaults={fg:'#171727',bg:'#ffffff',accent:'#7154dc',style:'square',frame:'plain',label:''};
-let sb=null,session=null,mode='static',editing=null,frame='plain',svg='',encoded='',timer,revision=0,busy=false,listEpoch=0;
+let sb=null,legacy=null,authMode='login',session=null,mode='static',editing=null,frame='plain',svg='',encoded='',timer,revision=0,busy=false,listEpoch=0;
 function status(id,message='',kind=''){const el=$(id);el.textContent=message;el.className='status '+kind;}
 function dest(raw){let text=raw.trim();if(!text)throw Error('Pega un enlace para generar tu QR.');if(!/^[a-z][a-z\d+.-]*:/i.test(text))text='https://'+text;let u;try{u=new URL(text)}catch{throw Error('Ingresa un enlace válido.')}if(!['https:','http:'].includes(u.protocol)||!u.hostname||u.username||u.password||u.href.length>2048)throw Error('Usa un enlace HTTP o HTTPS válido.');return u.href;}
 function short(id){return location.origin+'/q/'+id;}
@@ -68,10 +68,13 @@ function showMode(m){
 function openEditor(record=null){
  editing=record;revision++;$('name').value=record?.name||'';$('url').value=record?.destination||'';$('active').checked=record?.active??true;setAppearance(record?.design);$('save').textContent=record?'Guardar cambios':'Crear QR dinámico';editor(true);render();$('editor').scrollIntoView({behavior:'smooth',block:'start'});
 }
+async function authApi(action,body,token=''){
+ const r=await fetch(API+'?auth='+action,{method:body?'POST':'GET',headers:{...(body?{'content-type':'application/json'}:{}),...(token?{authorization:'Bearer '+token}:{})},...(body?{body:JSON.stringify(body)}:{}),credentials:'same-origin',cache:'no-store'});
+ const result=await r.json().catch(()=>null);if(!r.ok)throw Error(result?.error||'No se pudo acceder a tu cuenta.');return result;
+}
 async function api(method='GET',body,id){
- if(!sb||!session)throw Error('Inicia sesión primero.');
- const {data,error}=await sb.auth.getSession();if(error||!data.session)throw Error('Tu sesión expiró.');
- const r=await fetch(API+(id?'?id='+encodeURIComponent(id):''),{method,headers:{authorization:'Bearer '+data.session.access_token,...(body?{'content-type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{}),cache:'no-store'});
+ if(!session)throw Error('Inicia sesión primero.');
+ const r=await fetch(API+(id?'?id='+encodeURIComponent(id):''),{method,headers:{...(session.legacy&&legacy?.access_token?{authorization:'Bearer '+legacy.access_token}:{}),...(body?{'content-type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{}),credentials:'same-origin',cache:'no-store'});
  const result=await r.json().catch(()=>null);if(!r.ok)throw Error(result?.error||'No se pudo conectar con el servicio QR.');return result;
 }
 function button(label,action,cls='secondary'){const b=document.createElement('button');b.type='button';b.className=cls;b.textContent=label;b.onclick=action;return b;}
@@ -112,18 +115,45 @@ $('staticTab').onclick=()=>{if(mode!=='static'){revision++;showMode('static');}}
 $('dynamicTab').onclick=$('manage').onclick=()=>{if(mode!=='dynamic'){revision++;showMode('dynamic');}};
 $('newCode').onclick=()=>openEditor();$('cancel').onclick=()=>{revision++;editing=null;editor(false);};
 $('email').value=window.ToolsAccess?.getEmail()||'';
-$('authForm').onsubmit=async e=>{e.preventDefault();if(!sb){status('authStatus','El acceso no está disponible. Recarga la página.','error');return;}const button=e.submitter;button.disabled=true;status('authStatus','Enviando enlace…');try{const email=$('email').value.trim().toLowerCase();const {error}=await sb.auth.signInWithOtp({email,options:{emailRedirectTo:location.origin+'/herramientas/qr/?mode=dynamic',shouldCreateUser:true}});if(error)throw error;window.ToolsAccess?.setEmail(email);status('authStatus','Revisa tu correo y abre el enlace para continuar.','ok');}catch(e){status('authStatus',e.message||'No se pudo enviar el enlace.','error');}finally{button.disabled=false;}};
-$('logout').onclick=async()=>{if(!sb)return;const {error}=await sb.auth.signOut({scope:'local'});if(error){$('listStatus').textContent=error.message;return;}session=null;revision++;editing=null;listEpoch++;$('list').replaceChildren();showMode('dynamic');};
-async function checkSession(next){
- if(!next||next.user?.is_anonymous){session=null;if(mode==='dynamic')showMode('dynamic');return;}
- session=next;$('account').textContent=next.user.email||'Cuenta privada';if(mode==='dynamic'){if(!$('editor').hidden&&editing)return;showMode('dynamic');}
+function setAuthMode(next){
+ authMode=next;$('loginMode').setAttribute('aria-pressed',String(next==='login'));$('registerMode').setAttribute('aria-pressed',String(next==='register'));$('confirmRow').hidden=next!=='register';$('confirmPin').required=next==='register';$('pin').autocomplete=next==='register'?'new-password':'current-password';$('authSubmit').textContent=next==='register'?'Crear cuenta':'Iniciar sesión';$('pin').value='';$('confirmPin').value='';status('authStatus');
 }
+$('loginMode').onclick=()=>setAuthMode('login');$('registerMode').onclick=()=>setAuthMode('register');
+function applySession(user){
+ session=user;$('account').textContent=user?.email||'';$('configurePin').hidden=!user?.legacy;
+ if(mode==='dynamic')showMode('dynamic');
+}
+$('configurePin').onclick=()=>{
+ if(!legacy||!session?.legacy)return;
+ $('auth').hidden=false;$('dashboard').hidden=true;editor(false);$('email').value=legacy.user.email||'';$('email').readOnly=true;$('loginMode').hidden=true;$('backLegacy').hidden=false;setAuthMode('register');
+};
+$('backLegacy').onclick=()=>{$('loginMode').hidden=false;$('email').readOnly=false;$('backLegacy').hidden=true;showMode('dynamic');};
+$('authForm').onsubmit=async e=>{
+ e.preventDefault();const button=$('authSubmit'),email=$('email').value.trim().toLowerCase(),pin=$('pin').value;
+ if(authMode==='register'&&pin!==$('confirmPin').value){status('authStatus','Los PIN no coinciden.','error');return;}
+ button.disabled=true;status('authStatus',authMode==='register'?'Creando cuenta…':'Iniciando sesión…');
+ try{
+  const token=authMode==='register'&&session?.legacy?legacy?.access_token||'':'';
+  const result=await authApi(authMode,{email,pin},token);
+  window.ToolsAccess?.setEmail(email);$('pin').value='';$('confirmPin').value='';$('loginMode').hidden=false;$('email').readOnly=false;$('backLegacy').hidden=true;
+  if(sb&&legacy){await sb.auth.signOut({scope:'local'}).catch(()=>{});legacy=null;}
+  applySession(result.user);
+ }catch(e){status('authStatus',e.message||'No se pudo iniciar sesión.','error');}finally{button.disabled=false;}
+};
+$('logout').onclick=async()=>{
+ try{await authApi('logout',{});if(sb&&legacy){await sb.auth.signOut({scope:'local'});legacy=null;}}
+ catch(e){$('listStatus').textContent=e.message;return;}
+ session=null;revision++;editing=null;listEpoch++;$('list').replaceChildren();setAuthMode('login');applySession(null);
+};
 async function init(){
- if(new URLSearchParams(location.search).get('mode')==='dynamic'||location.hash.includes('access_token'))showMode('dynamic');
- if(!window.supabase){status('authStatus','No se pudo cargar el inicio de sesión.','error');return;}
- try{sb=window.supabase.createClient(project,publishable,{auth:{storageKey:'herramientas-qr-auth-v1',persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
- const {data,error}=await sb.auth.getSession();if(error)throw error;await checkSession(data.session);
- sb.auth.onAuthStateChange((_event,next)=>{if(next?.user?.id===session?.user?.id&&session){session=next;return;}setTimeout(()=>checkSession(next),0);});
- }catch(e){status('authStatus',e.message||'No se pudo abrir la sesión.','error');}
+ if(new URLSearchParams(location.search).get('mode')==='dynamic')showMode('dynamic');
+ try{
+  const current=await authApi('session');if(current.user){applySession(current.user);return;}
+  // Only restore an existing verified session from the previous version. Never send a link.
+  if(window.supabase&&localStorage.getItem('herramientas-qr-auth-v1')){
+   sb=window.supabase.createClient(project,publishable,{auth:{storageKey:'herramientas-qr-auth-v1',persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
+   const {data,error}=await sb.auth.getSession();if(!error&&data.session&&!data.session.user?.is_anonymous){legacy=data.session;applySession({id:legacy.user.id,email:legacy.user.email,legacy:true});sb.auth.onAuthStateChange((_event,next)=>{if(next)legacy=next;});}
+  }
+ }catch(e){status('authStatus',e.message||'No se pudo comprobar la sesión.','error');}
 }
 init();
