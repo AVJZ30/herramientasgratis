@@ -11,9 +11,9 @@ const req=(method='GET',token='',body,query='')=>handler(new Request('https://ex
 test('static destination rejects unsafe schemes and credentials',()=>{assert.equal(destination('https://example.com'),'https://example.com/');for(const x of ['javascript:alert(1)','data:text/html,test','https://a:b@example.com','file:///etc/passwd'])assert.throws(()=>destination(x));});
 test('dynamic id remains constant, owner isolation, pause and delete',async()=>{
  assert.equal((await req()).status,401);
- const created=await req('POST','one',{name:'Menu',destination:'https://example.com/a',design:{frame:'burger'}});
+ const created=await req('POST','one',{name:'Menu',destination:'https://example.com/a',design:{frame:'plain',silhouette:'burger',style:'diamond'}});
  assert.equal(created.status,201);const {item}=await created.json();const {id}=item;
- assert.match(id,/^[A-Za-z0-9_-]{16}$/);assert.equal(item.owner,undefined);
+ assert.match(id,/^[A-Za-z0-9_-]{16}$/);assert.equal(item.design.silhouette,'burger');assert.equal(item.design.style,'diamond');assert.equal(item.owner,undefined);
  const scan=()=>req('GET','',null,'?scan='+id);
  let response=await scan();assert.equal(response.status,302);assert.equal(response.headers.get('location'),'https://example.com/a');
  assert.deepEqual((await (await req('GET','two')).json()).items,[]);
