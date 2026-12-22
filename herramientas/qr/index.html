@@ -13,7 +13,7 @@
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script defer src="../../assets/theme.js"></script>
 <script defer src="../../assets/access.js"></script>
-<script defer src="app.js?v=2"></script>
+<script defer src="app.js?v=3"></script>
 <script defer src="../../assets/usage.js"></script>
 </head>
 <body>
@@ -31,9 +31,9 @@
 <p id="modeHint" class="hint">El QR estático contiene el enlace directamente. No se guarda en una cuenta.</p>
 <div class="sectionline"></div><h2>Personaliza tu diseño</h2>
 <div class="cols"><div><label for="fg">Color del código</label><div class="color"><input id="fg" type="color" value="#171727"><span id="fgText">#171727</span></div></div><div><label for="bg">Fondo del QR</label><div class="color"><input id="bg" type="color" value="#ffffff"><span id="bgText">#ffffff</span></div></div><div id="accentWrap"><label for="accent">Color del marco</label><div class="color"><input id="accent" type="color" value="#7154dc"><span id="accentText">#7154dc</span></div></div><div><label for="style">Forma de módulos</label><select id="style"><option value="square">Clásico</option><option value="round">Redondeado</option><option value="dots">Puntos</option><option value="diamond">Rombos</option><option value="soft">Cuadrados suaves</option></select></div></div>
-<label for="silhouette">Silueta del código QR</label><select id="silhouette"><option value="square">Cuadrado clásico</option><option value="circle">Círculo</option><option value="heart">Corazón</option><option value="burger">Hamburguesa</option><option value="custom">Silueta de mi logo o imagen</option></select><p class="hint" id="silhouetteHint">Los módulos exteriores forman la silueta; el código real y su espacio de lectura quedan intactos.</p><div id="maskUpload" hidden><label for="maskFile">Imagen de silueta</label><input type="file" id="maskFile" accept="image/png,image/jpeg,image/webp"><small>Usa un logo de forma ancha, con fondo transparente o blanco. No se carga la imagen original: se guarda solo su silueta.</small><p id="maskState" class="hint"></p></div><div id="frameOptions"><label>Marco opcional</label><div id="frames" class="frames" role="group" aria-label="Marco opcional"><button type="button" data-frame="plain" aria-pressed="true"><span>▦</span>Simple</button><button type="button" data-frame="badge" aria-pressed="false"><span>◉</span>Insignia</button><button type="button" data-frame="outline" aria-pressed="false"><span>□</span>Borde fino</button></div></div>
+<div id="frameOptions"><label>Marco opcional</label><div id="frames" class="frames" role="group" aria-label="Marco opcional"><button type="button" data-frame="plain" aria-pressed="true"><span>▦</span>Simple</button><button type="button" data-frame="badge" aria-pressed="false"><span>◉</span>Insignia</button><button type="button" data-frame="outline" aria-pressed="false"><span>□</span>Borde fino</button></div></div>
 <div id="frameDetails"><label for="label">Texto del marco (opcional)</label><input id="label" maxlength="45" placeholder="Escanea aquí">
-<label for="logo">Logo de tu marca (opcional)</label><div class="upload"><input type="file" id="logo" accept="image/png,image/jpeg,image/webp"><button id="removeLogo" type="button" class="secondary" hidden>Quitar logo</button></div><small>El logo se sitúa fuera de los módulos de lectura. Para usar su contorno, selecciona «Silueta de mi logo o imagen».</small></div>
+<label for="logo">Logo de tu marca (opcional)</label><div class="upload"><input type="file" id="logo" accept="image/png,image/jpeg,image/webp"><button id="removeLogo" type="button" class="secondary" hidden>Quitar logo</button></div><small>El logo se sitúa fuera de los módulos de lectura para que el QR siga siendo legible.</small></div>
 <div id="saveRow" hidden><label class="check"><input type="checkbox" id="active" checked> QR activo</label><button type="submit" id="save" class="primary full">Guardar QR dinámico</button><button type="button" id="cancel" class="secondary full">Volver a mis códigos</button></div>
 <p id="editorStatus" class="status" role="status"></p>
 </form></div>

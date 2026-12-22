@@ -16,7 +16,7 @@ function design(value={}){
   if(!value||typeof value!=='object')value={};
   const hex=(v,f)=>typeof v==='string'&&/^#[\da-f]{6}$/i.test(v)?v:f;
   const logo=typeof value.logo==='string'&&value.logo.length<=125000&&/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(value.logo)?value.logo:'';
-  return {fg:hex(value.fg,'#171727'),bg:hex(value.bg,'#ffffff'),accent:hex(value.accent,'#7154dc'),style:['square','round','dots','diamond','soft'].includes(value.style)?value.style:'square',frame:['plain','badge','outline'].includes(value.frame)?value.frame:'plain',silhouette:['square','circle','heart','burger','custom'].includes(value.silhouette)?value.silhouette:'square',mask:typeof value.mask==='string'&&/^[01]{2304}$/.test(value.mask)?value.mask:'',label:typeof value.label==='string'?value.label.slice(0,45):'',logo};
+  return {fg:hex(value.fg,'#171727'),bg:hex(value.bg,'#ffffff'),accent:hex(value.accent,'#7154dc'),style:['square','round','dots','diamond','soft'].includes(value.style)?value.style:'square',frame:['plain','badge','outline'].includes(value.frame)?value.frame:'plain',label:typeof value.label==='string'?value.label.slice(0,45):'',logo};
 }
 async function owner(request){
   const auth=request.headers.get('authorization')||'';

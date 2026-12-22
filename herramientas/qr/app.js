@@ -3,43 +3,16 @@ const $=id=>document.getElementById(id);
 const API='/.netlify/functions/qr';
 const project='https://ijpvdezhakwflydbjchb.supabase.co';
 const publishable='sb_publishable_W62apV8zQIQuWwm-IBkk4g_IZduW9Aa';
-const defaults={fg:'#171727',bg:'#ffffff',accent:'#7154dc',style:'square',frame:'plain',label:'',logo:'',silhouette:'square',mask:''};
-let sb=null,session=null,mode='static',editing=null,frame='plain',logo='',mask='',svg='',encoded='',timer,revision=0,busy=false,listEpoch=0,loadingLogo=false;
+const defaults={fg:'#171727',bg:'#ffffff',accent:'#7154dc',style:'square',frame:'plain',label:'',logo:''};
+let sb=null,session=null,mode='static',editing=null,frame='plain',logo='',svg='',encoded='',timer,revision=0,busy=false,listEpoch=0,loadingLogo=false;
 function status(id,message='',kind=''){const el=$(id);el.textContent=message;el.className='status '+kind;}
 function dest(raw){let text=raw.trim();if(!text)throw Error('Pega un enlace para generar tu QR.');if(!/^[a-z][a-z\d+.-]*:/i.test(text))text='https://'+text;let u;try{u=new URL(text)}catch{throw Error('Ingresa un enlace válido.')}if(!['https:','http:'].includes(u.protocol)||!u.hostname||u.username||u.password||u.href.length>2048)throw Error('Usa un enlace HTTP o HTTPS válido.');return u.href;}
 function short(id){return location.origin+'/q/'+id;}
 function escapeXml(s){return String(s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[ch]));}
-function appearance(){return {fg:$('fg').value,bg:$('bg').value,accent:$('accent').value,style:$('style').value,frame,label:$('label').value,logo,silhouette:$('silhouette').value,mask};}
-function setAppearance(d={}){d={...defaults,...d};for(const x of ['fg','bg','accent','style','label','silhouette'])$(x).value=d[x];frame=['plain','badge','outline'].includes(d.frame)?d.frame:'plain';logo=d.logo||'';mask=/^[01]{2304}$/.test(d.mask)?d.mask:'';$('maskFile').value='';$('logo').value='';$('removeLogo').hidden=!logo;updateControls();}
-function updateControls(){const art=$('silhouette').value!=='square';$('frameOptions').hidden=art;$('accentWrap').hidden=art;$('frameDetails').hidden=art;$('maskUpload').hidden=$('silhouette').value!=='custom';$('maskState').textContent=mask?'Silueta cargada.':'';for(const c of ['fg','bg','accent'])$(c+'Text').textContent=$(c).value;document.querySelectorAll('[data-frame]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.frame===frame)));}
+function appearance(){return {fg:$('fg').value,bg:$('bg').value,accent:$('accent').value,style:$('style').value,frame,label:$('label').value,logo};}
+function setAppearance(d={}){d={...defaults,...d};for(const x of ['fg','bg','accent','style','label'])$(x).value=d[x];frame=['plain','badge','outline'].includes(d.frame)?d.frame:'plain';logo=d.logo||'';$('logo').value='';$('removeLogo').hidden=!logo;updateControls();}
+function updateControls(){for(const c of ['fg','bg','accent'])$(c+'Text').textContent=$(c).value;document.querySelectorAll('[data-frame]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.frame===frame)));}
 function luminance(hex){const vals=hex.slice(1).match(/../g).map(x=>parseInt(x,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);return .2126*vals[0]+.7152*vals[1]+.0722*vals[2];}
-const MASK_SIZE=48;
-function presetMask(kind){
- return Array.from({length:MASK_SIZE*MASK_SIZE},(_,i)=>{
-  const x=(i%MASK_SIZE+.5)/MASK_SIZE,y=(Math.floor(i/MASK_SIZE)+.5)/MASK_SIZE;
-  let inside=false;
-  if(kind==='circle')inside=(x-.5)**2+(y-.5)**2<.235;
-  else if(kind==='heart'){const X=(x-.5)*2.45,Y=(.50-y)*2.35;inside=(X*X+Y*Y-1)**3-X*X*Y**3<=0;}
-  else if(kind==='burger'){
-   const dx=Math.abs(x-.5);
-   const bun=y>=.07&&y<.40&&((dx/.46)**2+((y-.40)/.33)**2<=1);
-   const center=y>=.37&&y<=.72&&dx<.47;
-   const bottom=y>.70&&y<.94&&((dx/.46)**2+((y-.70)/.24)**2<=1);
-   inside=bun||center||bottom;
-  }
-  return inside?'1':'0';
- }).join('');
-}
-function fitMask(bits){
- const n=MASK_SIZE,dp=new Uint8Array(n*n);let best={side:0,left:0,top:0},distance=Infinity;
- for(let y=0;y<n;y++)for(let x=0;x<n;x++){
-  const i=y*n+x;if(bits[i]!=='1')continue;
-  dp[i]=1+(x&&y?Math.min(dp[i-1],dp[i-n],dp[i-n-1]):0);
-  const side=dp[i],left=x+1-side,top=y+1-side,dist=(left+side/2-n/2)**2+(top+side/2-n/2)**2;
-  if(side>best.side||(side===best.side&&dist<distance)){best={side,left,top};distance=dist;}
- }
- return best;
-}
 function moduleShape(x,y,style){
  if(style==='dots')return '<circle cx="'+(x+.5)+'" cy="'+(y+.5)+'" r=".48"/>';
  if(style==='diamond')return '<path d="M '+(x+.5)+' '+y+' L '+(x+1)+' '+(y+.5)+' '+(x+.5)+' '+(y+1)+' '+x+' '+(y+.5)+' Z"/>';
@@ -50,26 +23,6 @@ function alignmentCenters(n){
  const version=(n-17)/4;if(version===1)return [];
  const count=Math.floor(version/7)+2,step=version===32?26:Math.floor((version*4+count*2+1)/(count*2-2))*2;
  const result=[6];for(let pos=n-7;result.length<count;pos-=step)result.splice(1,0,pos);return result;
-}
-function artisticLayout(q,d,modules){
- const bits=d.silhouette==='custom'?d.mask:presetMask(d.silhouette);
- if(!/^[01]{2304}$/.test(bits))throw Error('Carga una imagen para generar su silueta.');
- const fit=fitMask(bits);
- if(fit.side<12)throw Error('Esta silueta tiene zonas demasiado delgadas para un QR legible. Usa una imagen más ancha o compacta.');
- const size=Math.ceil(q*MASK_SIZE/fit.side);
- if(size>230)throw Error('El enlace es demasiado largo para esta silueta. Usa un QR dinámico o un enlace más corto.');
- const left=Math.round(fit.left*size/MASK_SIZE),top=Math.round(fit.top*size/MASK_SIZE);
- const margin=2,w=size+margin*2;let ornament='';
- for(let y=0;y<size;y++)for(let x=0;x<size;x++){
-  if(x>=left-1&&x<left+q+1&&y>=top-1&&y<top+q+1)continue;
-  const mx=Math.min(MASK_SIZE-1,Math.floor((x+.5)*MASK_SIZE/size)),my=Math.min(MASK_SIZE-1,Math.floor((y+.5)*MASK_SIZE/size));
-  if(bits[my*MASK_SIZE+mx]!=='1')continue;
-  const hash=(Math.imul(x+171,73856093)^Math.imul(y+313,19349663))>>>0;
-  const density=d.silhouette==='burger'&&(Math.abs((y+.5)/size-.38)<.018||Math.abs((y+.5)/size-.72)<.018)?12:76;
-  if(hash%100<density)ornament+=moduleShape(x+margin,y+margin,d.style==='square'?'dots':d.style);
- }
- const px=Math.ceil(1200/w);
- return '<svg xmlns="http://www.w3.org/2000/svg" width="'+w*px+'" height="'+w*px+'" viewBox="0 0 '+w+' '+w+'" role="img" aria-label="Código QR con silueta"><title>Código QR artístico</title><rect width="'+w+'" height="'+w+'" fill="'+d.bg+'"/><g fill="'+d.fg+'">'+ornament+'</g><g transform="translate('+(left+margin)+' '+(top+margin)+')"><rect width="'+q+'" height="'+q+'" fill="'+d.bg+'"/><g fill="'+d.fg+'">'+modules+'</g></g></svg>';
 }
 function buildSVG(value,d){
  if(typeof window.qrcode!=='function')throw Error('El generador aún no está disponible. Recarga la página.');
@@ -98,7 +51,6 @@ function buildSVG(value,d){
   const critical=(x<9&&y<9)||(x>=n-9&&y<9)||(x<9&&y>=n-9)||x===6||y===6||(n>=45&&((x>=n-11&&y<6)||(y>=n-11&&x<6)))||centers.some(cx=>centers.some(cy=>Math.abs(x-cx)<=2&&Math.abs(y-cy)<=2));
   modules+=moduleShape(a,b,critical?'square':d.style);
  }
- if(d.silhouette&&d.silhouette!=='square')return artisticLayout(q,d,modules);
  const px=Math.ceil(1000/w);
  return '<svg xmlns="http://www.w3.org/2000/svg" width="'+w*px+'" height="'+h*px+'" viewBox="0 0 '+w+' '+h+'" role="img" aria-label="Código QR"><title>Código QR</title>'+decoration+'<g transform="translate('+pad+' '+offsetY+')"><rect width="'+q+'" height="'+q+'" fill="'+d.bg+'"/><g fill="'+d.fg+'">'+modules+'</g></g></svg>';
 }
@@ -155,21 +107,6 @@ async function download(format){
 $('qrForm').addEventListener('submit',e=>{e.preventDefault();mode==='dynamic'?save():render();});
 for(const c of ['url','fg','bg','accent','style','label'])$(c).addEventListener('input',queueRender);
 document.querySelectorAll('[data-frame]').forEach(b=>b.onclick=()=>{frame=b.dataset.frame;queueRender();});
-$('silhouette').onchange=()=>{if($('silhouette').value!=='square'&&$('style').value==='square')$('style').value='dots';queueRender();};
-$('maskFile').onchange=async()=>{
- const file=$('maskFile').files[0];if(!file)return;
- if(file.size>8*1024*1024||!['image/png','image/jpeg','image/webp'].includes(file.type)){status('editorStatus','Usa PNG, JPG o WebP de hasta 8 MB.','error');return;}
- const epoch=revision;loadingLogo=true;const u=URL.createObjectURL(file);
- try{
-  const img=new Image();img.src=u;await img.decode();if(revision!==epoch)return;
-  const canvas=document.createElement('canvas');canvas.width=MASK_SIZE;canvas.height=MASK_SIZE;
-  const ctx=canvas.getContext('2d',{willReadFrequently:true});const k=Math.min(MASK_SIZE/img.width,MASK_SIZE/img.height),w=img.width*k,h=img.height*k;ctx.drawImage(img,(MASK_SIZE-w)/2,(MASK_SIZE-h)/2,w,h);
-  const data=ctx.getImageData(0,0,MASK_SIZE,MASK_SIZE).data;let bits='';
-  for(let i=0;i<data.length;i+=4){const a=data[i+3],r=data[i],g=data[i+1],b=data[i+2];bits+=a>110&&Math.min(r,g,b)<235?'1':'0';}
-  if(fitMask(bits).side<12)throw Error('No hay espacio suficiente dentro de esta silueta. Prueba una imagen compacta con fondo transparente o blanco.');
-  mask=bits;queueRender();status('editorStatus','Silueta lista.','ok');
- }catch(e){status('editorStatus',e.message,'error');}finally{loadingLogo=false;URL.revokeObjectURL(u);}
-};
 $('logo').onchange=async()=>{const file=$('logo').files[0];if(!file)return;if(file.size>8*1024*1024||!['image/png','image/jpeg','image/webp'].includes(file.type)){status('editorStatus','Usa una imagen PNG, JPG o WebP de hasta 8 MB.','error');return;}const epoch=revision;loadingLogo=true;const u=URL.createObjectURL(file);try{const img=new Image();img.src=u;await img.decode();if(revision!==epoch)return;const side=144,canvas=document.createElement('canvas');canvas.width=side;canvas.height=side;const k=Math.min(side/img.width,side/img.height);canvas.getContext('2d').drawImage(img,(side-img.width*k)/2,(side-img.height*k)/2,img.width*k,img.height*k);logo=canvas.toDataURL('image/png');if(logo.length>125000){logo='';throw Error('El logo es demasiado complejo. Prueba una imagen más simple.');}$('removeLogo').hidden=false;queueRender();}catch(e){status('editorStatus',e.message,'error');}finally{loadingLogo=false;URL.revokeObjectURL(u);}};
 $('removeLogo').onclick=()=>{logo='';$('logo').value='';$('removeLogo').hidden=true;queueRender();};
 document.querySelectorAll('[data-format]').forEach(b=>b.onclick=()=>download(b.dataset.format));
