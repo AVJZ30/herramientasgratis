@@ -3,14 +3,14 @@ const $=id=>document.getElementById(id);
 const API='/.netlify/functions/qr';
 const project='https://ijpvdezhakwflydbjchb.supabase.co';
 const publishable='sb_publishable_W62apV8zQIQuWwm-IBkk4g_IZduW9Aa';
-const defaults={fg:'#171727',bg:'#ffffff',accent:'#7154dc',style:'square',frame:'plain',label:'',logo:''};
-let sb=null,session=null,mode='static',editing=null,frame='plain',logo='',svg='',encoded='',timer,revision=0,busy=false,listEpoch=0,loadingLogo=false;
+const defaults={fg:'#171727',bg:'#ffffff',accent:'#7154dc',style:'square',frame:'plain',label:''};
+let sb=null,session=null,mode='static',editing=null,frame='plain',svg='',encoded='',timer,revision=0,busy=false,listEpoch=0;
 function status(id,message='',kind=''){const el=$(id);el.textContent=message;el.className='status '+kind;}
 function dest(raw){let text=raw.trim();if(!text)throw Error('Pega un enlace para generar tu QR.');if(!/^[a-z][a-z\d+.-]*:/i.test(text))text='https://'+text;let u;try{u=new URL(text)}catch{throw Error('Ingresa un enlace válido.')}if(!['https:','http:'].includes(u.protocol)||!u.hostname||u.username||u.password||u.href.length>2048)throw Error('Usa un enlace HTTP o HTTPS válido.');return u.href;}
 function short(id){return location.origin+'/q/'+id;}
 function escapeXml(s){return String(s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[ch]));}
-function appearance(){return {fg:$('fg').value,bg:$('bg').value,accent:$('accent').value,style:$('style').value,frame,label:$('label').value,logo};}
-function setAppearance(d={}){d={...defaults,...d};for(const x of ['fg','bg','accent','style','label'])$(x).value=d[x];frame=['plain','badge','outline'].includes(d.frame)?d.frame:'plain';logo=d.logo||'';$('logo').value='';$('removeLogo').hidden=!logo;updateControls();}
+function appearance(){return {fg:$('fg').value,bg:$('bg').value,accent:$('accent').value,style:$('style').value,frame,label:$('label').value};}
+function setAppearance(d={}){d={...defaults,...d};for(const x of ['fg','bg','accent','style','label'])$(x).value=d[x];frame=['plain','badge','outline'].includes(d.frame)?d.frame:'plain';updateControls();}
 function updateControls(){for(const c of ['fg','bg','accent'])$(c+'Text').textContent=$(c).value;document.querySelectorAll('[data-frame]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.frame===frame)));}
 function luminance(hex){const vals=hex.slice(1).match(/../g).map(x=>parseInt(x,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);return .2126*vals[0]+.7152*vals[1]+.0722*vals[2];}
 function moduleShape(x,y,style){
@@ -29,19 +29,18 @@ function buildSVG(value,d){
  const dark=luminance(d.fg),light=luminance(d.bg);
  if(dark>=light||(light+.05)/(dark+.05)<4.5)throw Error('Elige un código oscuro sobre un fondo claro, con más contraste.');
  const qr=window.qrcode(0,'H');try{qr.addData(value);qr.make();}catch{throw Error('El enlace es demasiado extenso para generar un QR. Usa un enlace más corto o un QR dinámico.');}
- const n=qr.getModuleCount(),q=n+8,framed=d.frame!=='plain'||!!d.logo||!!d.label;
+ const n=qr.getModuleCount(),q=n+8,framed=d.frame!=='plain'||!!d.label;
  const pad=framed?Math.max(7,Math.ceil(q*.16)):0,w=q+pad*2;
  const top=pad;
- const logoSpace=d.logo?Math.ceil(q*.22):0;
  const label=d.label.trim()||(d.frame==='badge'?'ESCANEA AQUÍ':'');
  const labelSpace=label?Math.ceil(q*.12):0;
  const bottom=pad;
- const offsetY=top+logoSpace,h=offsetY+q+labelSpace+bottom;
+ const offsetY=top,h=offsetY+q+labelSpace+bottom;
  let decoration='';
  if(framed){
   decoration+='<rect width="'+w+'" height="'+h+'" rx="'+Math.max(3,pad*.75)+'" fill="'+d.accent+'"/>';
   if(d.frame==='badge'||d.frame==='outline'){decoration+='<rect x="1.5" y="1.5" width="'+(w-3)+'" height="'+(h-3)+'" rx="'+pad*.65+'" fill="none" stroke="#ffffff" stroke-opacity=".65" stroke-width=".5"/>';}
-  if(d.logo){const size=logoSpace*.82;decoration+='<rect x="'+(w-size)/2+'" y="'+(top+logoSpace*.04)+'" width="'+size+'" height="'+size+'" rx="1" fill="#fff"/><image href="'+escapeXml(d.logo)+'" x="'+(w-size)/2+'" y="'+(top+logoSpace*.04)+'" width="'+size+'" height="'+size+'" preserveAspectRatio="xMidYMid meet"/>';}
+
   if(label){const textY=offsetY+q+labelSpace*.73;const size=Math.min(3.4,w*.86/(Math.max(label.length,8)*.59));const textColor=luminance(d.accent)>.45?'#15121d':'#fff';decoration+='<text x="'+w/2+'" y="'+textY+'" font-family="Arial,sans-serif" font-size="'+size+'" text-anchor="middle" font-weight="700" fill="'+textColor+'">'+escapeXml(label)+'</text>';}
  }
  const centers=alignmentCenters(n);
@@ -83,7 +82,7 @@ async function loadList(){
  }catch(e){if(epoch===listEpoch)$('listStatus').textContent=e.message;}
 }
 async function save(){
- if(busy||loadingLogo)return;
+ if(busy)return;
  try{
   if(!$('name').value.trim())throw Error('Escribe un nombre para tu QR.');
   const target=dest($('url').value),design=appearance();buildSVG(editing?short(editing.id):short('0000000000000000'),design);
@@ -107,8 +106,6 @@ async function download(format){
 $('qrForm').addEventListener('submit',e=>{e.preventDefault();mode==='dynamic'?save():render();});
 for(const c of ['url','fg','bg','accent','style','label'])$(c).addEventListener('input',queueRender);
 document.querySelectorAll('[data-frame]').forEach(b=>b.onclick=()=>{frame=b.dataset.frame;queueRender();});
-$('logo').onchange=async()=>{const file=$('logo').files[0];if(!file)return;if(file.size>8*1024*1024||!['image/png','image/jpeg','image/webp'].includes(file.type)){status('editorStatus','Usa una imagen PNG, JPG o WebP de hasta 8 MB.','error');return;}const epoch=revision;loadingLogo=true;const u=URL.createObjectURL(file);try{const img=new Image();img.src=u;await img.decode();if(revision!==epoch)return;const side=144,canvas=document.createElement('canvas');canvas.width=side;canvas.height=side;const k=Math.min(side/img.width,side/img.height);canvas.getContext('2d').drawImage(img,(side-img.width*k)/2,(side-img.height*k)/2,img.width*k,img.height*k);logo=canvas.toDataURL('image/png');if(logo.length>125000){logo='';throw Error('El logo es demasiado complejo. Prueba una imagen más simple.');}$('removeLogo').hidden=false;queueRender();}catch(e){status('editorStatus',e.message,'error');}finally{loadingLogo=false;URL.revokeObjectURL(u);}};
-$('removeLogo').onclick=()=>{logo='';$('logo').value='';$('removeLogo').hidden=true;queueRender();};
 document.querySelectorAll('[data-format]').forEach(b=>b.onclick=()=>download(b.dataset.format));
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(encoded);status('editorStatus','Enlace copiado.','ok');}catch{status('editorStatus','No se pudo copiar. Selecciona el enlace de la vista previa.','error');}};
 $('staticTab').onclick=()=>{if(mode!=='static'){revision++;showMode('static');}};
