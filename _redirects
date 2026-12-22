@@ -1,1 +1,1 @@
-/q/:id /.netlify/functions/qr?scan=:id 200
+# Las rutas /q/:id se atienden directamente en la función pública qr-scan.

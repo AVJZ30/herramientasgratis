@@ -63,3 +63,21 @@ test('reuse active Women Period identity, link without PIN copy, then login with
  r=await request('shared-register',{},'wp');assert.equal((await r.json()).user.id,linked.id);
  assert.equal((await request('register',{email:'bad@example.com',pin:'12345678'})).status,400);
 });
+
+test('printed public route never requires a login and redirects to the current destination',async()=>{
+ const source=await readFile(new URL('../netlify/functions/qr-scan.mjs',import.meta.url),'utf8');
+ const {default:scan,config}=await import('data:text/javascript;base64,'+Buffer.from(source.replace("import { getStore } from '@netlify/blobs';","const getStore=()=>globalThis.__testStore;")).toString('base64'));
+ assert.equal(config.path,'/q/:id');
+ const created=await req('POST','one',{name:'QR impreso',destination:'https://example.com/menu'});
+ assert.equal(created.status,201);const {item:{id}}=await created.json();
+ const url='https://herramientasonlinegratis.netlify.app/q/'+id;
+ let result=await scan(new Request(url),{params:{id}});
+ assert.equal(result.status,302);assert.equal(result.headers.get('location'),'https://example.com/menu');
+ await req('PATCH','one',{name:'QR impreso',destination:'https://example.org/nuevo',active:true},'?id='+id);
+ result=await scan(new Request(url));assert.equal(result.status,302);assert.equal(result.headers.get('location'),'https://example.org/nuevo');
+ assert.match(result.headers.get('cache-control'),/no-store/);
+ result=await scan(new Request(url,{method:'HEAD'}),{params:{id}});assert.equal(result.status,302);
+ await req('PATCH','one',{name:'QR impreso',destination:'https://example.org/nuevo',active:false},'?id='+id);
+ assert.equal((await scan(new Request(url))).status,404);
+ assert.equal((await scan(new Request('https://example.com/q/invalid'))).status,404);
+});

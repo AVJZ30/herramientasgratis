@@ -154,7 +154,7 @@ export default async function handler(request,context){
     const store=getStore({name:'qr-dynamic-v1',consistency:'strong'});
     const url=new URL(request.url);
     const action=url.searchParams.get('auth');if(action!==null)return await authHandler(request,action,context);
-    const scan=url.searchParams.get('scan');
+    const scan=url.searchParams.get('scan')||context?.params?.id||url.pathname.match(/^\/q\/([A-Za-z0-9_-]{16})\/?$/)?.[1]||null;
     if(scan!==null){
       if(!['GET','HEAD'].includes(request.method))return json({error:'Método no permitido.'},405);
       if(!ID.test(scan))return json({error:'QR no encontrado.'},404);
