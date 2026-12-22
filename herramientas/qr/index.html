@@ -13,7 +13,7 @@
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script defer src="../../assets/theme.js"></script>
 <script defer src="../../assets/access.js"></script>
-<script defer src="app.js?v=7"></script>
+<script defer src="app.js?v=8"></script>
 <script defer src="../../assets/usage.js"></script>
 <style>.auth-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:15px}.auth-tabs button{flex:1;margin:0!important;min-height:44px}.auth-tabs button[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}#authForm label:not(:first-child){margin-top:12px}.shared-offer{margin-top:16px;padding:14px;background:var(--field);border:1px solid var(--line);border-radius:12px}.shared-offer .actions{gap:8px}.shared-offer .actions button{flex:1;white-space:normal;min-height:44px}</style></head>
 <body>
@@ -28,7 +28,7 @@
 <form id="qrForm">
 <div id="dynamicFields" hidden><label for="name">Nombre del código</label><input id="name" maxlength="80" placeholder="Menú de mi restaurante"></div>
 <label for="url">Enlace de destino</label><div class="urlrow"><input id="url" type="text" inputmode="url" autocomplete="url" placeholder="https://tusitio.com" maxlength="2048"><button type="submit" class="primary" id="generate">Generar</button></div>
-<div id="linkModeRow" hidden><label for="linkMode">Enlace incluido en el QR</label><select id="linkMode"><option value="direct" selected>Directo a la página de destino</option><option value="editable">Editable después de imprimir</option></select><p id="linkModeHint" class="hint"></p></div><p id="modeHint" class="hint">El QR estático contiene el enlace directamente. No se guarda en una cuenta.</p>
+<p id="modeHint" class="hint">El QR estático contiene el enlace directamente. No se guarda en una cuenta.</p>
 <div class="sectionline"></div><h2>Personaliza tu diseño</h2>
 <div class="cols"><div><label for="fg">Color del código</label><div class="color"><input id="fg" type="color" value="#171727"><span id="fgText">#171727</span></div></div><div><label for="bg">Fondo del QR</label><div class="color"><input id="bg" type="color" value="#ffffff"><span id="bgText">#ffffff</span></div></div><div id="accentWrap"><label for="accent">Color del marco</label><div class="color"><input id="accent" type="color" value="#7154dc"><span id="accentText">#7154dc</span></div></div><div><label for="style">Forma de módulos</label><select id="style"><option value="square">Clásico</option><option value="round">Redondeado</option><option value="dots">Puntos</option><option value="diamond">Rombos</option><option value="soft">Cuadrados suaves</option></select></div></div>
 <div id="frameOptions"><label>Marco opcional</label><div id="frames" class="frames" role="group" aria-label="Marco opcional"><button type="button" data-frame="plain" aria-pressed="true"><span>▦</span>Simple</button><button type="button" data-frame="badge" aria-pressed="false"><span>◉</span>Insignia</button><button type="button" data-frame="outline" aria-pressed="false"><span>□</span>Borde fino</button></div></div>

@@ -8,8 +8,8 @@ let sb=null,legacy=null,wpClient=null,sharedToken='',sharedChecked=false,authMod
 function status(id,message='',kind=''){const el=$(id);el.textContent=message;el.className='status '+kind;}
 function dest(raw){let text=raw.trim();if(!text)throw Error('Pega un enlace para generar tu QR.');if(!/^[a-z][a-z\d+.-]*:/i.test(text))text='https://'+text;let u;try{u=new URL(text)}catch{throw Error('Ingresa un enlace válido.')}if(!['https:','http:'].includes(u.protocol)||!u.hostname||u.username||u.password||u.href.length>2048)throw Error('Usa un enlace HTTP o HTTPS válido.');return u.href;}
 function short(id){return location.origin+'/q/'+id;}
-function isEditable(){return mode==='dynamic'&&$('linkMode').value==='editable';}
-function refreshLinkMode(){const editable=isEditable();$('previewMode').textContent=mode==='static'?'ESTÁTICO':editable?'EDITABLE':'DIRECTO';$('linkModeHint').textContent=editable?'El enlace de Herramientas Gratis redirige al destino. Puedes cambiarlo después de imprimir.':'El escáner muestra la URL de destino directamente. Si cambias el destino, debes descargar e imprimir otro QR.';$('copy').textContent=editable?'Copiar enlace editable':'Copiar enlace de destino';}
+function isEditable(){return mode==='dynamic';}
+function refreshLinkMode(){$('previewMode').textContent=mode==='static'?'ESTÁTICO':'DINÁMICO';$('copy').textContent=mode==='dynamic'?'Copiar enlace del QR':'Copiar enlace de destino';}
 function escapeXml(s){return String(s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[ch]));}
 function appearance(){return {fg:$('fg').value,bg:$('bg').value,accent:$('accent').value,style:$('style').value,frame,label:$('label').value};}
 function setAppearance(d={}){d={...defaults,...d};for(const x of ['fg','bg','accent','style','label'])$(x).value=d[x];frame=['plain','badge','outline'].includes(d.frame)?d.frame:'plain';updateControls();}
@@ -59,17 +59,17 @@ function invalidate(message='Tu código aparecerá aquí'){svg='';encoded='';$('
 function render(){
  refreshLinkMode();
  if(isEditable()&&!editing){invalidate('Guarda el QR para obtener su enlace permanente');return;}
- try{const target=dest($('url').value),value=isEditable()?short(editing.id):target;svg=buildSVG(value,appearance());encoded=value;$('preview').innerHTML=svg;$('encoded').textContent=value;$('targetDisplay').hidden=!isEditable();$('targetDisplay').textContent=isEditable()?'Destino actual: '+editing.destination:'';document.querySelectorAll('[data-format],#copy').forEach(b=>b.disabled=false);status('editorStatus');}
+ try{const target=isEditable()?editing.destination:dest($('url').value),value=isEditable()?short(editing.id):target;svg=buildSVG(value,appearance());encoded=value;$('preview').innerHTML=svg;$('encoded').textContent=isEditable()?'Destino actual: '+target:target;$('targetDisplay').hidden=!isEditable();$('targetDisplay').textContent=isEditable()?($('url').value.trim()!==target?'Guarda los cambios para actualizar el destino.':'Al abrir el QR, se redirige automáticamente a este destino.'):'';document.querySelectorAll('[data-format],#copy').forEach(b=>b.disabled=false);status('editorStatus');}
  catch(err){invalidate();if($('url').value.trim())status('editorStatus',err.message,'error');}
 }
 function queueRender(){updateControls();clearTimeout(timer);timer=setTimeout(render,130);}
 function editor(open){$('editor').hidden=!open;}
 function showMode(m){
- mode=m;$('staticTab').setAttribute('aria-selected',String(m==='static'));$('dynamicTab').setAttribute('aria-selected',String(m==='dynamic'));$('linkModeRow').hidden=m!=='dynamic';$('linkMode').value='direct';refreshLinkMode();$('dynamicFields').hidden=m!=='dynamic';$('saveRow').hidden=m!=='dynamic';$('generate').hidden=m==='dynamic';$('modeHint').textContent=m==='static'?'El QR estático contiene el enlace directamente. No se guarda en una cuenta.':'Guarda tus códigos y elige si deseas un enlace directo o uno editable.';
+ mode=m;$('staticTab').setAttribute('aria-selected',String(m==='static'));$('dynamicTab').setAttribute('aria-selected',String(m==='dynamic'));refreshLinkMode();$('dynamicFields').hidden=m!=='dynamic';$('saveRow').hidden=m!=='dynamic';$('generate').hidden=m==='dynamic';$('modeHint').textContent=m==='static'?'El QR estático contiene el enlace directamente. No se guarda en una cuenta.':'El QR impreso abre el destino guardado. Cambia el enlace desde tu cuenta y seguirá funcionando el mismo código.';
  $('auth').hidden=m!=='dynamic'||!!session;$('dashboard').hidden=m!=='dynamic'||!session;editor(m==='static');status('editorStatus');if(m==='static'){editing=null;setAppearance();$('url').value='';invalidate();}else if(session)loadList();else offerShared();
 }
 function openEditor(record=null){
- editing=record;revision++;$('linkMode').value='direct';refreshLinkMode();$('name').value=record?.name||'';$('url').value=record?.destination||'';$('active').checked=record?.active??true;setAppearance(record?.design);$('save').textContent=record?'Guardar cambios':'Crear QR dinámico';editor(true);render();$('editor').scrollIntoView({behavior:'smooth',block:'start'});
+ editing=record;revision++;refreshLinkMode();$('name').value=record?.name||'';$('url').value=record?.destination||'';$('active').checked=record?.active??true;setAppearance(record?.design);$('save').textContent=record?'Guardar cambios':'Crear QR dinámico';editor(true);render();$('editor').scrollIntoView({behavior:'smooth',block:'start'});
 }
 async function authApi(action,body,token=''){
  const r=await fetch(API+'?auth='+action,{method:body?'POST':'GET',headers:{...(body?{'content-type':'application/json'}:{}),...(token?{authorization:'Bearer '+token}:{})},...(body?{body:JSON.stringify(body)}:{}),credentials:'same-origin',cache:'no-store'});
@@ -94,7 +94,7 @@ async function save(){
   const target=dest($('url').value),design=appearance();buildSVG(isEditable()?(editing?short(editing.id):short('0000000000000000')):target,design);
   const current=editing,epoch=revision;busy=true;$('save').disabled=true;status('editorStatus','Guardando…');
   const result=await api(current?'PATCH':'POST',{name:$('name').value.trim(),destination:target,design,active:$('active').checked},current?.id);
-  if(mode==='dynamic'&&session&&revision===epoch){editing=result.item;$('url').value=editing.destination;$('save').textContent='Guardar cambios';render();status('editorStatus',isEditable()?'Guardado. Tu QR editable redirige al destino.':'Guardado. Tu QR contiene directamente el enlace de destino.','ok');}
+  if(mode==='dynamic'&&session&&revision===epoch){editing=result.item;$('url').value=editing.destination;$('save').textContent='Guardar cambios';render();status('editorStatus','Guardado. El mismo código QR abre el destino actualizado.','ok');}
   if(mode==='dynamic'&&session)await loadList();
  }catch(e){status('editorStatus',e.message,'error');}
  finally{busy=false;$('save').disabled=false;}
@@ -110,7 +110,7 @@ async function download(format){
  }catch(e){status('editorStatus',e.message,'error');}
 }
 $('qrForm').addEventListener('submit',e=>{e.preventDefault();mode==='dynamic'?save():render();});
-for(const c of ['url','fg','bg','accent','style','label','linkMode'])$(c).addEventListener('input',queueRender);
+for(const c of ['url','fg','bg','accent','style','label'])$(c).addEventListener('input',queueRender);
 document.querySelectorAll('[data-frame]').forEach(b=>b.onclick=()=>{frame=b.dataset.frame;queueRender();});
 document.querySelectorAll('[data-format]').forEach(b=>b.onclick=()=>download(b.dataset.format));
 $('copy').onclick=async()=>{clearTimeout(timer);render();if(!encoded)return;try{await navigator.clipboard.writeText(encoded);status('editorStatus','Enlace copiado.','ok');}catch{status('editorStatus','No se pudo copiar. Selecciona el enlace de la vista previa.','error');}};
