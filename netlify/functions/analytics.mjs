@@ -1,6 +1,6 @@
 import { getStore } from "@netlify/blobs";
 
-const TOOLS = ["bingo", "compress", "pdf", "notas-ug", "womens-period", "qr"];
+const TOOLS = ["bingo", "compress", "pdf", "notas-ug", "womens-period", "qr", "favicon"];
 const response = (data, status = 200) => new Response(JSON.stringify(data), {
   status, headers: {"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"}
 });

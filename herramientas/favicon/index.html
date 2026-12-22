@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="es" data-tool="favicon" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Genera favicon.ico, PNG, iconos Apple y Android y un paquete ZIP listo para tu web. Gratis, sin registro y desde tu navegador.">
+<meta property="og:title" content="Favicon | Generador de iconos gratis">
+<meta property="og:description" content="Convierte una imagen en los iconos de tu sitio web.">
+<title>Favicon | Herramientas gratuitas</title>
+<link rel="canonical" href="https://herramientasonlinegratis.netlify.app/herramientas/favicon/">
+<link rel="stylesheet" href="../qr/style.css?v=mobile2">
+<link rel="stylesheet" href="style.css">
+<script defer src="../../assets/theme.js"></script>
+<script defer src="favicon-core.js"></script>
+<script defer src="app.js"></script>
+<script defer src="../../assets/usage.js"></script>
+</head>
+<body>
+<header><div class="nav wrap"><a class="back" href="../../">← Volver a herramientas gratuitas</a><span class="wordmark">Favi<span>con</span></span></div></header>
+<main class="wrap">
+<section class="intro"><div><h1>Favicon.</h1><p>Convierte tu imagen o logo en todos los tamaños de icono que necesita tu página web.</p></div></section>
+<section class="workspace favicon-workspace">
+<div class="panel controls">
+<h2>Sube tu imagen</h2>
+<label class="dropzone" id="dropzone" for="file"><span class="upload-icon" aria-hidden="true">＋</span><strong>Seleccionar imagen</strong><small>PNG, JPG, WebP o SVG · Hasta 15 MB</small><input id="file" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml,.svg"></label>
+<div id="fileInfo" class="file-info" hidden><span id="fileName"></span><button type="button" id="remove" class="secondary">Quitar</button></div>
+<div class="sectionline"></div><h2>Ajustes del icono</h2>
+<div class="cols"><div><label for="fit">Encuadre</label><select id="fit"><option value="contain">Ajustar completo</option><option value="cover">Rellenar y recortar</option></select></div><div><label for="shape">Forma</label><select id="shape"><option value="square">Cuadrado</option><option value="round">Redondeado</option><option value="circle">Circular</option></select></div></div>
+<label for="zoom">Zoom <span id="zoomValue">100%</span></label><input id="zoom" type="range" min="100" max="250" value="100" step="5">
+<label for="padding">Margen <span id="paddingValue">0%</span></label><input id="padding" type="range" min="0" max="30" value="0" step="2">
+<div id="position" class="cols"><div><label for="offsetX">Posición horizontal</label><input id="offsetX" type="range" min="-100" max="100" value="0"></div><div><label for="offsetY">Posición vertical</label><input id="offsetY" type="range" min="-100" max="100" value="0"></div></div>
+<label class="check"><input id="transparent" type="checkbox" checked> Fondo transparente</label>
+<div id="backgroundWrap" hidden><label for="background">Color de fondo</label><div class="color"><input type="color" id="background" value="#ffffff"><span id="backgroundText">#ffffff</span></div></div>
+<button type="button" id="reset" class="secondary full">Restablecer ajustes</button>
+<p id="status" class="status" role="status"></p>
+</div>
+<aside class="panel preview">
+<div class="previewhead"><h2>Vista previa</h2><span>FAVICON</span></div>
+<div class="favicon-stage" id="stage"><canvas id="large" width="256" height="256" aria-label="Vista previa del icono" hidden></canvas><div id="empty" class="placeholder"><span>◇</span><p>Sube una imagen</p></div></div>
+<div class="browser-preview"><div class="browser-tab"><canvas id="tabIcon" width="16" height="16" aria-label="Icono de pestaña"></canvas><span>Mi página web</span><span class="tab-close">×</span></div><div class="browser-bar">🔒 &nbsp; tusitio.com</div></div>
+<div class="sizes-preview"><div><canvas id="small16" width="16" height="16"></canvas><small>16 × 16</small></div><div><canvas id="small32" width="32" height="32"></canvas><small>32 × 32</small></div><div><canvas id="small48" width="48" height="48"></canvas><small>48 × 48</small></div><div><canvas id="small96" width="96" height="96"></canvas><small>96 × 96</small></div></div>
+</aside>
+</section>
+<section class="panel export-panel"><div class="dashhead"><div><h2>Descargar favicon</h2><p>Elige un archivo o descarga el paquete completo para tu sitio.</p></div><button id="zip" type="button" class="primary" disabled>Descargar paquete ZIP</button></div>
+<div id="downloads" class="download-grid">
+<button type="button" data-download="ico" disabled><strong>Favicon ICO</strong><small>16, 32 y 48 px en un solo archivo</small></button>
+<button type="button" data-download="svg" disabled><strong>Favicon SVG</strong><small>Imagen incluida en el SVG</small></button>
+<button type="button" data-download="16" disabled><strong>PNG 16 × 16</strong><small>Icono de pestaña</small></button>
+<button type="button" data-download="32" disabled><strong>PNG 32 × 32</strong><small>Icono de pestaña</small></button>
+<button type="button" data-download="48" disabled><strong>PNG 48 × 48</strong><small>Acceso directo</small></button>
+<button type="button" data-download="180" disabled><strong>Apple Touch 180 × 180</strong><small>iPhone y iPad</small></button>
+<button type="button" data-download="192" disabled><strong>Android 192 × 192</strong><small>Icono de aplicación</small></button>
+<button type="button" data-download="512" disabled><strong>Android 512 × 512</strong><small>Icono de aplicación</small></button>
+</div>
+<p class="hint">El paquete ZIP incluye los iconos, un manifest.webmanifest y las etiquetas HTML para integrarlos en tu página.</p>
+<details class="integration"><summary>Cómo añadirlo a mi página</summary><p>Extrae los archivos del ZIP en la raíz de tu sitio y pega las etiquetas de <code>head.html</code> dentro del elemento head.</p><pre id="snippet"></pre><button id="copy" class="secondary" type="button">Copiar etiquetas HTML</button></details>
+</section>
+</main><footer class="wrap">Creado por <a href="https://avjcomunity.com/">AVJ COMUNITY</a></footer>
+</body></html>
