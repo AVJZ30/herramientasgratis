@@ -1,0 +1,28 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+const rows=new Map();
+const store={get:async k=>rows.get(k)||null,setJSON:async(k,v)=>rows.set(k,structuredClone(v)),delete:async k=>rows.delete(k),list:async({prefix})=>({blobs:[...rows.keys()].filter(k=>k.startsWith(prefix)).map(key=>({key}))})};
+globalThis.__testStore=store;
+globalThis.fetch=async(_url,options)=>{const token=options.headers.authorization;const ids={ 'Bearer one':'11111111-1111-1111-1111-111111111111','Bearer two':'22222222-2222-2222-2222-222222222222'};return new Response(JSON.stringify({id:ids[token],email_confirmed_at:'2026-01-01'}),{status:ids[token]?200:401});};
+const file=await readFile(new URL('../netlify/functions/qr.mjs',import.meta.url),'utf8');
+const {default:handler,destination}=await import('data:text/javascript;base64,'+Buffer.from(file.replace("import { getStore } from '@netlify/blobs';","const getStore=()=>globalThis.__testStore;")).toString('base64'));
+const req=(method='GET',token='',body,query='')=>handler(new Request('https://example.com/.netlify/functions/qr'+query,{method,headers:token?{authorization:'Bearer '+token}:{},...(body?{body:JSON.stringify(body)}:{})}));
+test('static destination rejects unsafe schemes and credentials',()=>{assert.equal(destination('https://example.com'),'https://example.com/');for(const x of ['javascript:alert(1)','data:text/html,test','https://a:b@example.com','file:///etc/passwd'])assert.throws(()=>destination(x));});
+test('dynamic id remains constant, owner isolation, pause and delete',async()=>{
+ assert.equal((await req()).status,401);
+ const created=await req('POST','one',{name:'Menu',destination:'https://example.com/a',design:{frame:'burger'}});
+ assert.equal(created.status,201);const {item}=await created.json();const {id}=item;
+ assert.match(id,/^[A-Za-z0-9_-]{16}$/);assert.equal(item.owner,undefined);
+ const scan=()=>req('GET','',null,'?scan='+id);
+ let response=await scan();assert.equal(response.status,302);assert.equal(response.headers.get('location'),'https://example.com/a');
+ assert.deepEqual((await (await req('GET','two')).json()).items,[]);
+ assert.equal((await req('PATCH','two',{name:'Bad',destination:'https://example.org'},'?id='+id)).status,404);
+ assert.equal((await req('DELETE','two',null,'?id='+id)).status,404);
+ response=await req('PATCH','one',{name:'Menu 2',destination:'https://example.com/b',active:true},'?id='+id);
+ assert.equal((await response.json()).item.id,id);
+ response=await scan();assert.equal(response.headers.get('location'),'https://example.com/b');assert.match(response.headers.get('cache-control'),/no-store/);
+ await req('PATCH','one',{name:'Menu 2',destination:'https://example.com/b',active:false},'?id='+id);assert.equal((await scan()).status,404);
+ await req('PATCH','one',{name:'Menu 2',destination:'https://example.com/b',active:true},'?id='+id);assert.equal((await scan()).status,302);
+ assert.equal((await req('DELETE','one',null,'?id='+id)).status,200);assert.equal((await scan()).status,404);
+});

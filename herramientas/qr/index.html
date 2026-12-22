@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="es" data-tool="qr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Crea códigos QR gratis en PNG, WebP y SVG. Personaliza tu diseño y administra QR dinámicos con enlaces editables.">
+<meta property="og:title" content="Generador de códigos QR gratis">
+<meta property="og:description" content="Crea, personaliza y descarga códigos QR estáticos y dinámicos.">
+<title>Generador de códigos QR gratis | Herramientas gratuitas</title>
+<link rel="canonical" href="https://herramientasonlinegratis.netlify.app/herramientas/qr/">
+<link rel="stylesheet" href="style.css">
+<script defer src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script defer src="../../assets/theme.js"></script>
+<script defer src="../../assets/access.js"></script>
+<script defer src="app.js"></script>
+<script defer src="../../assets/usage.js"></script>
+</head>
+<body>
+<header><div class="nav wrap"><a class="back" href="../../">← Volver a herramientas gratuitas</a><span class="wordmark">QR<span> Studio</span></span></div></header>
+<main class="wrap">
+<section class="intro"><div><div class="eyebrow">HERRAMIENTAS GRATUITAS</div><h1>Crea tu código QR.</h1><p>De un enlace a un código listo para compartir, imprimir y llevar tu marca a todas partes.</p></div><button type="button" id="manage" class="primary">Mis códigos QR <span>↗</span></button></section>
+<nav class="tabs" aria-label="Tipo de QR"><button type="button" id="staticTab" aria-selected="true">QR estático <small>Sin cuenta</small></button><button type="button" id="dynamicTab" aria-selected="false">QR dinámico <small>Editable</small></button></nav>
+<section id="auth" class="panel auth" hidden><div><h2>Accede con tu correo</h2><p>Inicia sesión o crea tu cuenta para guardar códigos y cambiar sus destinos cuando quieras.</p></div><form id="authForm"><label for="email">Correo electrónico</label><input type="email" id="email" autocomplete="email" maxlength="254" placeholder="tu@correo.com" required><button class="primary" type="submit">Continuar</button><p class="status" id="authStatus" role="status"></p><small>Te enviaremos un enlace de acceso al correo. No necesitas contraseña.</small></form></section>
+<section id="dashboard" hidden class="panel dashboard"><div class="dashhead"><div><h2>Mis códigos QR</h2><p id="account"></p></div><div class="actions"><button id="newCode" type="button" class="primary">+ Nuevo QR</button><button id="logout" type="button" class="secondary">Cerrar sesión</button></div></div><p id="listStatus" role="status"></p><div id="list" class="list"></div></section>
+<section id="editor" class="workspace">
+<div class="panel controls">
+<form id="qrForm">
+<div id="dynamicFields" hidden><label for="name">Nombre del código</label><input id="name" maxlength="80" placeholder="Menú de mi restaurante"></div>
+<label for="url">Enlace de destino</label><div class="urlrow"><input id="url" type="text" inputmode="url" autocomplete="url" placeholder="https://tusitio.com" maxlength="2048"><button type="submit" class="primary" id="generate">Generar</button></div>
+<p id="modeHint" class="hint">El QR estático contiene el enlace directamente. No se guarda en una cuenta.</p>
+<div class="sectionline"></div><h2>Personaliza tu diseño</h2>
+<div class="cols"><div><label for="fg">Color del código</label><div class="color"><input id="fg" type="color" value="#171727"><span id="fgText">#171727</span></div></div><div><label for="bg">Fondo del QR</label><div class="color"><input id="bg" type="color" value="#ffffff"><span id="bgText">#ffffff</span></div></div><div><label for="accent">Color del marco</label><div class="color"><input id="accent" type="color" value="#7154dc"><span id="accentText">#7154dc</span></div></div><div><label for="style">Forma de módulos</label><select id="style"><option value="square">Clásico</option><option value="round">Redondeado</option><option value="dots">Puntos</option></select></div></div>
+<label>Marco personalizado</label><div id="frames" class="frames" role="group" aria-label="Marco personalizado"><button type="button" data-frame="plain" aria-pressed="true"><span>▦</span>Simple</button><button type="button" data-frame="badge" aria-pressed="false"><span>◉</span>Insignia</button><button type="button" data-frame="burger" aria-pressed="false"><span>🍔</span>Hamburguesa</button><button type="button" data-frame="coffee" aria-pressed="false"><span>☕</span>Café</button><button type="button" data-frame="brand" aria-pressed="false"><span>✦</span>Mi marca</button></div>
+<label for="label">Texto del marco (opcional)</label><input id="label" maxlength="45" placeholder="Escanea aquí">
+<label for="logo">Logo de tu marca (opcional)</label><div class="upload"><input type="file" id="logo" accept="image/png,image/jpeg,image/webp"><button id="removeLogo" type="button" class="secondary" hidden>Quitar logo</button></div><small>El logo y la forma decorativa quedan fuera del código para no tapar sus módulos.</small>
+<div id="saveRow" hidden><label class="check"><input type="checkbox" id="active" checked> QR activo</label><button type="submit" id="save" class="primary full">Guardar QR dinámico</button><button type="button" id="cancel" class="secondary full">Volver a mis códigos</button></div>
+<p id="editorStatus" class="status" role="status"></p>
+</form></div>
+<aside class="panel preview"><div class="previewhead"><h2>Vista previa</h2><span id="previewMode">ESTÁTICO</span></div><div id="preview" class="paper"><div class="placeholder"><span>▦</span><p>Tu código aparecerá aquí</p></div></div><p id="encoded" class="encoded"></p><div class="downloads"><button type="button" data-format="png" disabled>PNG</button><button type="button" data-format="webp" disabled>WebP</button><button type="button" data-format="svg" disabled>SVG</button></div><button type="button" class="secondary full" id="copy" disabled>Copiar enlace del QR</button><p class="hint">Prueba el código con la cámara antes de imprimir. Usa colores contrastantes y evita reducirlo demasiado.</p></aside>
+</section>
+</main><footer class="wrap">Creado por <a href="https://avjcomunity.com/">AVJ COMUNITY</a></footer>
+</body></html>

@@ -1,0 +1,1 @@
+/q/:id /.netlify/functions/qr?scan=:id 200
