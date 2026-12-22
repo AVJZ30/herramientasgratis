@@ -40,6 +40,35 @@ async function oldUser(request){
  const user=await res.json();if(!/^[a-f0-9-]{36}$/i.test(user.id||'')||user.is_anonymous||!user.email_confirmed_at)return null;
  return user;
 }
+const WP_PIN=SUPABASE_URL+'/functions/v1/herramientas-wp-pin-auth';
+const validEmail=v=>typeof v==='string'&&v.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+async function supabaseUser(token){
+ if(!token||!/^Bearer [^\s]+$/.test(token))return null;
+ const res=await fetch(SUPABASE_URL+'/auth/v1/user',{headers:{apikey:PUBLIC_KEY,authorization:token},signal:AbortSignal.timeout(8000)});
+ if(!res.ok)return null;
+ const user=await res.json();return /^[a-f0-9-]{36}$/i.test(user.id||'')?user:null;
+}
+async function wpRequest(action,body={},token=''){
+ const res=await fetch(WP_PIN,{method:'POST',headers:{'content-type':'application/json',apikey:PUBLIC_KEY,...(token?{authorization:token}:{})},body:JSON.stringify({action,...body}),signal:AbortSignal.timeout(20000)});
+ const data=await res.json().catch(()=>null);
+ if(!res.ok||!data)return null;
+ return data;
+}
+async function detectShared(request){
+ const token=request.headers.get('authorization')||'';
+ const user=await supabaseUser(token);if(!user)return null;
+ const status=await wpRequest('status',{},token);if(!status?.enrolled)return null;
+ const email=String(status.email||user.user_metadata?.contact_email||user.email||'').trim().toLowerCase();
+ if(!validEmail(email))return null;
+ return {id:user.id,email};
+}
+async function sharedLogin(account,pin){
+ const result=await wpRequest('login',{email:account.email,pin});
+ const token=result?.session?.access_token;
+ if(!token)return false;
+ const user=await supabaseUser('Bearer '+token);
+ return user?.id===account.providerUid;
+}
 async function rate(store,key,limit,windowMs){
  const id='rate/'+digest(key),bucket=Math.floor(Date.now()/windowMs);
  for(let i=0;i<6;i++){
@@ -61,6 +90,18 @@ async function issueSession(store,account,request){
 }
 async function authHandler(request,action,context){
  const store=authStore();sameOrigin(request);
+ const ip=context?.ip||request.headers.get('x-nf-client-connection-ip')||'unknown';
+ if(action==='shared-check'||action==='shared-register'){
+  if(request.method!==(action==='shared-check'?'GET':'POST'))fail('Método no permitido.',405);
+  await rate(store,'shared:'+ip,25,15*60*1000);
+  const shared=await detectShared(request);if(!shared){if(action==='shared-check')return authJson({shared:null});fail('No hay una sesión de otra herramienta con PIN activo.',401);}
+  const key='account/'+digest(shared.email),existing=await store.get(key,{type:'json'});
+  if(action==='shared-check')return authJson({shared:existing&&!(existing.provider==='womens-period'&&existing.providerUid===shared.id)?null:{email:shared.email,tool:"Women's Period",registered:!!existing}});
+  if(existing){if(existing.provider!=='womens-period'||existing.providerUid!==shared.id)fail('Ese correo ya tiene una cuenta independiente en QR Studio. Inicia con su PIN.',409);return issueSession(store,existing,request);}
+  const account={id:randomUUID(),email:shared.email,provider:'womens-period',providerUid:shared.id,created:new Date().toISOString()};
+  const written=await store.setJSON(key,account,{onlyIfNew:true});if(!written.modified)fail('La cuenta ya existe. Vuelve a intentarlo.',409);
+  return issueSession(store,account,request);
+ }
  if(action==='session'){
   if(request.method!=='GET')fail('Método no permitido.',405);
   const current=await activeSession(request,store);return authJson({user:current?{id:current.id,email:current.email}:null});
@@ -71,27 +112,30 @@ async function authHandler(request,action,context){
   return authJson({ok:true},200,cookieHeader('',0));
  }
  if(!['login','register'].includes(action))fail('Operación no válida.',404);
- const ip=context?.ip||request.headers.get('x-nf-client-connection-ip')||'unknown';
  await rate(store,'ip:'+ip,60,15*60*1000);
  if(Number(request.headers.get('content-length')||0)>2048)fail('Solicitud demasiado grande.',413);
  const raw=await request.text();if(Buffer.byteLength(raw)>2048)fail('Solicitud demasiado grande.',413);
  let body;try{body=JSON.parse(raw);}catch{fail('Solicitud inválida.');}
  const email=typeof body?.email==='string'?body.email.trim().toLowerCase():'',pin=typeof body?.pin==='string'?body.pin:'';
- if(email.length>254||!/^\S+@[^\s@]+\.[^\s@]+$/.test(email))fail('Ingresa un correo válido.');
- if(!/^\d{8}$/.test(pin))fail('El PIN debe tener 8 dígitos.');
- await rate(store,'email:'+email,10,15*60*1000);
+ if(!validEmail(email))fail('Ingresa un correo válido.');
+ if(action==='register'&&!/^\d{4}$/.test(pin))fail('El PIN debe tener 4 dígitos.');
+ if(action==='login'&&!/^(?:\d{4}|\d{8,12})$/.test(pin))fail('Ingresa un PIN válido.');
+ await rate(store,'email:'+email,5,30*60*1000);
+ await rate(store,'daily:'+email,20,24*60*60*1000);
  const key='account/'+digest(email);
  let account=await store.get(key,{type:'json'});
  if(action==='register'){
   await rate(store,'register:'+ip,15,60*60*1000);
   if(account)fail('Ya existe una cuenta con ese correo. Selecciona Iniciar sesión.',409);
-  if(/^(\d)\1{7}$/.test(pin)||['12345678','87654321','01234567','12312312'].includes(pin))fail('Elige un PIN menos predecible.');
+  if(/^(\d)\1{3}$/.test(pin)||['1234','4321','0123','1212','2580','0000'].includes(pin))fail('Elige un PIN menos predecible.');
   const legacy=await oldUser(request);
   if(legacy&&String(legacy.email||'').toLowerCase()!==email)fail('Usa el correo de tu sesión anterior para conservar tus QR.');
   const salt=randomBytes(16).toString('hex'),hash=(await verifyPin(pin,salt)).toString('hex');
   account={id:legacy?.id||randomUUID(),email,salt,hash,created:new Date().toISOString()};
   const written=await store.setJSON(key,account,{onlyIfNew:true});
   if(!written.modified)fail('Ya existe una cuenta con ese correo. Inicia sesión.',409);
+ }else if(account?.provider==='womens-period'){
+  if(!await sharedLogin(account,pin))fail('Correo o PIN incorrecto.',401);
  }else{
   const candidate=await verifyPin(pin,account?.salt||'00000000000000000000000000000000');
   const expected=Buffer.from(account?.hash||'00'.repeat(32),'hex');

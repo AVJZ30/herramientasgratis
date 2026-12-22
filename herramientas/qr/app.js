@@ -4,7 +4,7 @@ const API='/.netlify/functions/qr';
 const project='https://ijpvdezhakwflydbjchb.supabase.co';
 const publishable='sb_publishable_W62apV8zQIQuWwm-IBkk4g_IZduW9Aa';
 const defaults={fg:'#171727',bg:'#ffffff',accent:'#7154dc',style:'square',frame:'plain',label:''};
-let sb=null,legacy=null,authMode='login',session=null,mode='static',editing=null,frame='plain',svg='',encoded='',timer,revision=0,busy=false,listEpoch=0;
+let sb=null,legacy=null,wpClient=null,sharedToken='',sharedChecked=false,authMode='login',session=null,mode='static',editing=null,frame='plain',svg='',encoded='',timer,revision=0,busy=false,listEpoch=0;
 function status(id,message='',kind=''){const el=$(id);el.textContent=message;el.className='status '+kind;}
 function dest(raw){let text=raw.trim();if(!text)throw Error('Pega un enlace para generar tu QR.');if(!/^[a-z][a-z\d+.-]*:/i.test(text))text='https://'+text;let u;try{u=new URL(text)}catch{throw Error('Ingresa un enlace válido.')}if(!['https:','http:'].includes(u.protocol)||!u.hostname||u.username||u.password||u.href.length>2048)throw Error('Usa un enlace HTTP o HTTPS válido.');return u.href;}
 function short(id){return location.origin+'/q/'+id;}
@@ -63,7 +63,7 @@ function queueRender(){updateControls();clearTimeout(timer);timer=setTimeout(ren
 function editor(open){$('editor').hidden=!open;}
 function showMode(m){
  mode=m;$('staticTab').setAttribute('aria-selected',String(m==='static'));$('dynamicTab').setAttribute('aria-selected',String(m==='dynamic'));$('previewMode').textContent=m==='static'?'ESTÁTICO':'DINÁMICO';$('dynamicFields').hidden=m!=='dynamic';$('saveRow').hidden=m!=='dynamic';$('generate').hidden=m==='dynamic';$('modeHint').textContent=m==='static'?'El QR estático contiene el enlace directamente. No se guarda en una cuenta.':'El QR conserva su enlace permanente. Podrás cambiar el destino después de imprimirlo.';
- $('auth').hidden=m!=='dynamic'||!!session;$('dashboard').hidden=m!=='dynamic'||!session;editor(m==='static');status('editorStatus');if(m==='static'){editing=null;setAppearance();$('url').value='';invalidate();}else if(session)loadList();
+ $('auth').hidden=m!=='dynamic'||!!session;$('dashboard').hidden=m!=='dynamic'||!session;editor(m==='static');status('editorStatus');if(m==='static'){editing=null;setAppearance();$('url').value='';invalidate();}else if(session)loadList();else offerShared();
 }
 function openEditor(record=null){
  editing=record;revision++;$('name').value=record?.name||'';$('url').value=record?.destination||'';$('active').checked=record?.active??true;setAppearance(record?.design);$('save').textContent=record?'Guardar cambios':'Crear QR dinámico';editor(true);render();$('editor').scrollIntoView({behavior:'smooth',block:'start'});
@@ -116,11 +116,11 @@ $('dynamicTab').onclick=$('manage').onclick=()=>{if(mode!=='dynamic'){revision++
 $('newCode').onclick=()=>openEditor();$('cancel').onclick=()=>{revision++;editing=null;editor(false);};
 $('email').value=window.ToolsAccess?.getEmail()||'';
 function setAuthMode(next){
- authMode=next;$('loginMode').setAttribute('aria-pressed',String(next==='login'));$('registerMode').setAttribute('aria-pressed',String(next==='register'));$('confirmRow').hidden=next!=='register';$('confirmPin').required=next==='register';$('pin').autocomplete=next==='register'?'new-password':'current-password';$('authSubmit').textContent=next==='register'?'Crear cuenta':'Iniciar sesión';$('pin').value='';$('confirmPin').value='';status('authStatus');
+ authMode=next;$('loginMode').setAttribute('aria-pressed',String(next==='login'));$('registerMode').setAttribute('aria-pressed',String(next==='register'));$('confirmRow').hidden=next!=='register';$('confirmPin').required=next==='register';$('pin').autocomplete=next==='register'?'new-password':'current-password';$('pin').maxLength=next==='register'?4:12;$('pin').pattern=next==='register'?'[0-9]{4}':'(?:[0-9]{4}|[0-9]{8,12})';document.querySelector('label[for=pin]').textContent=next==='register'?'Crea un PIN de 4 dígitos':'PIN';$('authSubmit').textContent=next==='register'?'Crear cuenta':'Iniciar sesión';$('pin').value='';$('confirmPin').value='';status('authStatus');
 }
 $('loginMode').onclick=()=>setAuthMode('login');$('registerMode').onclick=()=>setAuthMode('register');
 function applySession(user){
- session=user;$('account').textContent=user?.email||'';$('configurePin').hidden=!user?.legacy;
+ session=user;if(user)$('sharedOffer').hidden=true;$('account').textContent=user?.email||'';$('configurePin').hidden=!user?.legacy;
  if(mode==='dynamic')showMode('dynamic');
 }
 $('configurePin').onclick=()=>{
@@ -145,15 +145,39 @@ $('logout').onclick=async()=>{
  catch(e){$('listStatus').textContent=e.message;return;}
  session=null;revision++;editing=null;listEpoch++;$('list').replaceChildren();setAuthMode('login');applySession(null);
 };
-async function init(){
- if(new URLSearchParams(location.search).get('mode')==='dynamic')showMode('dynamic');
+async function offerShared(){
+ if(session||sharedChecked||mode!=='dynamic'||!window.supabase)return;
+ sharedChecked=true;
  try{
-  const current=await authApi('session');if(current.user){applySession(current.user);return;}
+  const storageKey='sb-ijpvdezhakwflydbjchb-auth-token';if(!localStorage.getItem(storageKey))return;
+  wpClient=window.supabase.createClient(project,publishable,{auth:{storageKey,persistSession:true,autoRefreshToken:false,detectSessionInUrl:false}});
+  const {data,error}=await wpClient.auth.getSession();if(error||!data.session)return;
+  sharedToken=data.session.access_token;
+  const result=await authApi('shared-check',null,sharedToken);if(!result.shared||session)return;
+  $('sharedMessage').textContent='Hemos detectado tu correo '+result.shared.email+' en '+result.shared.tool+'. ¿Deseas usar el mismo PIN y correo para '+(result.shared.registered?'entrar':'registrarte')+'?';
+  $('sharedOffer').hidden=false;
+ }catch{/* An invalid or expired source session never grants access. */}
+}
+$('declineShared').onclick=()=>{$('sharedOffer').hidden=true;sharedToken='';};
+$('acceptShared').onclick=async()=>{
+ if(!sharedToken||session)return;
+ const button=$('acceptShared');button.disabled=true;status('sharedStatus','Preparando tu cuenta…');
+ try{
+  const {data,error}=await wpClient.auth.getSession();if(error||!data.session)throw Error('La sesión anterior expiró.');
+  const result=await authApi('shared-register',{},data.session.access_token);
+  window.ToolsAccess?.setEmail(result.user.email);sharedToken='';applySession(result.user);
+ }catch(e){status('sharedStatus',e.message||'No se pudo vincular tu cuenta.','error');}finally{button.disabled=false;}
+};
+async function init(){
+ const wantsDynamic=new URLSearchParams(location.search).get('mode')==='dynamic';
+ try{
+  const current=await authApi('session');if(current.user){applySession(current.user);if(wantsDynamic)showMode('dynamic');return;}
   // Only restore an existing verified session from the previous version. Never send a link.
   if(window.supabase&&localStorage.getItem('herramientas-qr-auth-v1')){
    sb=window.supabase.createClient(project,publishable,{auth:{storageKey:'herramientas-qr-auth-v1',persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
    const {data,error}=await sb.auth.getSession();if(!error&&data.session&&!data.session.user?.is_anonymous){legacy=data.session;applySession({id:legacy.user.id,email:legacy.user.email,legacy:true});sb.auth.onAuthStateChange((_event,next)=>{if(next)legacy=next;});}
   }
  }catch(e){status('authStatus',e.message||'No se pudo comprobar la sesión.','error');}
+ if(wantsDynamic)showMode('dynamic');
 }
 init();
