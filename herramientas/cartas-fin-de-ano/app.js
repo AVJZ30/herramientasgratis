@@ -1,6 +1,6 @@
 'use strict';
 const $=id=>document.getElementById(id), BASE='/.netlify/functions/cartas-fin-de-ano', STORE='medianoche-2027-owner', ID=/^[a-f0-9]{24}$/, TOKEN=/^[a-f0-9]{48}$/;
-let boxId='',token='',isOwner=false,openAt=Date.parse('2027-01-01T05:00:00Z'),offset=0,currentLetter=null,lastLocked=true,ownerData=null,page=0,renderKey='',sceneCount=-1,loadingOwner=false;
+let boxId='',token='',isOwner=false,openAt=Date.parse('2027-01-01T05:00:00Z'),offset=0,currentLetter=null,lastLocked=true,ownerData=null,page=0,renderKey='',sceneCount=-1,loadingOwner=false,loadingPublic=false,deliveryId=0,sending=false,lastPoll=0;
 const models=['classic','heart','scroll','postcard','star'];
 const palette=['gold','rose','blue','green','ivory','violet','coral','mint'];
 const colorValues={gold:'#eac27c',rose:'#dfa4b8',blue:'#a7c6e5',green:'#a6d7bb',ivory:'#f4e7d0',violet:'#c6a7f2',coral:'#ffac91',mint:'#a9efdc'};
@@ -9,7 +9,7 @@ const PAGE_SIZE=slots.length;
 const status=m=>$('status').textContent=m;
 function readSaved(){try{return JSON.parse(localStorage.getItem(STORE))}catch{return null}}
 function save(){try{localStorage.setItem(STORE,JSON.stringify({id:boxId,token}))}catch{}}
-function show(section){const changed=document.body.dataset.view!==section;document.body.dataset.view=section;for(const x of ['home','owner','visitor'])$(x).hidden=x!==section;if(changed)status('');if(section!=='owner'){$('letters').replaceChildren();$('sceneNav').hidden=true;renderKey=''}}
+function show(section){const changed=document.body.dataset.view!==section;document.body.dataset.view=section;for(const x of ['home','owner','visitor'])$(x).hidden=x!==section;if(changed)status('');if(section!=='owner'){$('letters').replaceChildren();$('sceneNav').hidden=true;renderKey=''}if(section==='home')$('publicTotal').hidden=true}
 async function api(action,{id=boxId,body,auth=false}={}){
  const u=new URL(BASE,location.origin);u.searchParams.set('action',action);if(id)u.searchParams.set('id',id);
  const r=await fetch(u,{method:body?'POST':'GET',headers:{...(body?{'Content-Type':'application/json'}:{}),...(auth?{Authorization:'Bearer '+token}:{})},...(body?{body:JSON.stringify(body)}:{}),cache:'no-store'});
@@ -25,11 +25,27 @@ function countdown(){
  if(remaining<=0){$('date').textContent='¡Feliz 2027! Tus cartas ya se pueden abrir.';if(isOwner&&lastLocked&&!loadingOwner)loadOwner().catch(e=>status(e.message))}
 }
 function envelope(color='gold',model='classic'){const e=document.createElement('div');const safe=palette.includes(color)?color:'gold';const shape=models.includes(model)?model:'classic';e.className='envelope '+safe+' model-'+shape;e.style.setProperty('--env',colorValues[safe]);e.append(document.createElement('i'));const b=document.createElement('b');b.textContent='✦';e.append(b);return e}
-function arrival(color,model){const e=envelope(color,model);$('arrival').replaceChildren(e);setTimeout(()=>{if(e.parentNode)e.remove()},1300)}
+function arrival(color,model,reveal=false){
+ const serial=++deliveryId,stage=$('stage'),layer=$('arrival'),notice=$('deliveryNotice');
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ if(reveal&&stage.getBoundingClientRect().top<0&&innerWidth<=780)stage.scrollIntoView({behavior:reduced?'instant':'smooth',block:'center'});
+ layer.replaceChildren();stage.classList.add('delivering');notice.hidden=true;
+ const start=()=>{
+  if(serial!==deliveryId)return;
+  // Freeze the animated box and measure its actual projected slot in the viewport.
+  const scene=stage.getBoundingClientRect(),slot=$('mailSlot').getBoundingClientRect();
+  const x=slot.left+slot.width/2-scene.left,y=slot.top+slot.height/2-scene.top;
+  const e=envelope(color,model);e.classList.add('delivering-letter');layer.append(e);
+  e.style.left=x+'px';e.style.top=y+'px';e.style.setProperty('--from-x',Math.max(42,scene.width*.22)+'px');e.style.setProperty('--from-y',-Math.min(115,scene.height*.31)+'px');
+  let finished=false;const finish=()=>{if(serial!==deliveryId||finished)return;finished=true;layer.replaceChildren();stage.classList.remove('delivering');stage.classList.add('delivered');notice.textContent=reveal?'¡Tu carta entró en el buzón!':'Llegó una nueva carta';notice.hidden=false;setTimeout(()=>{if(serial===deliveryId){stage.classList.remove('delivered');notice.hidden=true}},2300)};
+  if(reduced)finish();else{e.addEventListener('animationend',finish,{once:true});setTimeout(finish,1700)}
+ };
+ if(reveal&&!reduced&&innerWidth<=780)setTimeout(start,350);else requestAnimationFrame(start);
+}
 function updateScene(d){
  openAt=d.openAt;offset=d.serverTime-Date.now();document.body.dataset.theme=d.theme;
  $('headline').textContent='El buzón de '+d.name;$('lead').textContent='Palabras para despedir 2026 y comenzar un nuevo año.';
- if(sceneCount!==d.count){$('pile').replaceChildren(...Array.from({length:Math.min(d.count,7)},(_,i)=>envelope(palette[i%palette.length])));sceneCount=d.count}
+ if(sceneCount!==d.count){$('totalNumber').textContent=String(d.count);$('totalLabel').textContent=d.count===1?'carta recibida':'cartas recibidas';$('publicTotal').hidden=false;$('publicTotal').classList.remove('count-change');void $('publicTotal').offsetWidth;$('publicTotal').classList.add('count-change');$('pile').replaceChildren(...Array.from({length:Math.min(d.count,7)},(_,i)=>envelope(palette[i%palette.length])));sceneCount=d.count}
  countdown()
 }
 function openLetter(letter){
@@ -73,12 +89,12 @@ async function loadOwner(){
   isOwner=true;lastLocked=d.locked;save();show('owner');$('ownerTitle').textContent='Hola, '+d.name;$('shareUrl').value=link();$('secret').value=privateCode();renderLetters(d);updateScene(d);if(newArrival){const received=(d.locked?d.envelopes:d.letters)||[];const latest=received.at(-1);arrival(latest?.color||palette[(d.count-1)%palette.length],latest?.model)}
  }finally{loadingOwner=false}
 }
-async function loadPublic(){const d=await api('public');show('visitor');$('visitorTitle').textContent='Escribe a '+d.name;$('publicCount').textContent=d.count+' '+(d.count===1?'carta recibida':'cartas recibidas')+' · El contenido es privado.';updateScene(d)}
+async function loadPublic({animate=false}={}){if(loadingPublic)return;loadingPublic=true;try{const d=await api('public');const arrived=animate&&sceneCount>=0&&d.count>sceneCount;show('visitor');$('visitorTitle').textContent='Escribe a '+d.name;$('publicCount').textContent='Solo el destinatario podrá leer las cartas.';updateScene(d);if(arrived)arrival(palette[(d.count-1)%palette.length],'classic')}finally{loadingPublic=false}}
 $('previousLetters').onclick=()=>{if(page>0&&ownerData){page--;renderLetters(ownerData)}};
 $('nextLetters').onclick=()=>{if(ownerData){page++;renderLetters(ownerData)}};
 const stage=$('stage');
-stage.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse')return;const r=stage.getBoundingClientRect();stage.style.setProperty('--rx',((e.clientY-r.top)/r.height-.5)*-12+'deg');stage.style.setProperty('--ry',((e.clientX-r.left)/r.width-.5)*14+'deg')});
-stage.addEventListener('pointerleave',()=>{stage.style.setProperty('--rx','0deg');stage.style.setProperty('--ry','0deg')});
+stage.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse'||stage.classList.contains('delivering'))return;const r=stage.getBoundingClientRect();stage.style.setProperty('--rx',((e.clientY-r.top)/r.height-.5)*-12+'deg');stage.style.setProperty('--ry',((e.clientX-r.left)/r.width-.5)*14+'deg')});
+stage.addEventListener('pointerleave',()=>{if(stage.classList.contains('delivering'))return;stage.style.setProperty('--rx','0deg');stage.style.setProperty('--ry','0deg')});
 for(let i=0;i<32;i++){const s=document.createElement('i');s.className='star';s.style.setProperty('--x',((i*73+17)%100)+'%');s.style.setProperty('--y',((i*47+9)%100)+'%');s.style.setProperty('--s',(1+i%3)+'px');s.style.setProperty('--c',['#ffe5af','#e6bbff','#b4ecff','#f4acca'][i%4]);s.style.setProperty('--d',(2+i%5)+'s');s.style.setProperty('--delay',(-i*.31)+'s');$('stars').append(s)}
 async function busy(form,fn){const b=form.querySelector('button[type=submit]');b.disabled=true;status('');try{await fn()}catch(e){status(e.message||'Error de conexión.')}finally{b.disabled=false}}
 $('create').onsubmit=e=>{e.preventDefault();busy(e.currentTarget,async()=>{const d=await api('create',{id:'',body:{name:$('name').value,theme:selected('theme')}});boxId=d.id;token=d.token;save();await loadOwner();$('secretBox').open=true;status('¡Buzón creado! Guarda tu código privado y comparte el enlace.')})};
@@ -87,7 +103,7 @@ $('recover').onsubmit=e=>{e.preventDefault();busy(e.currentTarget,async()=>{cons
 document.querySelectorAll('input[name=theme]').forEach(x=>x.onchange=()=>document.body.dataset.theme=x.value);
 $('anon').onchange=()=>{$('sender').disabled=$('anon').checked;$('sender').required=!$('anon').checked};
 $('message').oninput=()=>$('chars').textContent=$('message').value.length+' / 2000';
-$('send').onsubmit=e=>{e.preventDefault();busy(e.currentTarget,async()=>{const color=selected('color'),model=selected('model');await api('send',{body:{sender:$('sender').value,anonymous:$('anon').checked,message:$('message').value,color,model}});arrival(color,model);$('send').hidden=true;$('sent').hidden=false;$('sent').querySelector('p').textContent=Date.now()+offset>=openAt?'El destinatario ya puede leerla.':'El destinatario podrá leerla cuando llegue la medianoche.';await loadPublic();$('send').reset();$('anon').onchange();$('message').oninput()})};
+$('send').onsubmit=e=>{e.preventDefault();busy(e.currentTarget,async()=>{const color=selected('color'),model=selected('model');sending=true;try{await api('send',{body:{sender:$('sender').value,anonymous:$('anon').checked,message:$('message').value,color,model}});arrival(color,model,true);$('send').hidden=true;$('sent').hidden=false;$('sent').querySelector('p').textContent=Date.now()+offset>=openAt?'El destinatario ya puede leerla.':'El destinatario podrá leerla cuando llegue la medianoche.';await loadPublic();$('send').reset();$('anon').onchange();$('message').oninput()}finally{sending=false}})};
 $('another').onclick=()=>{$('sent').hidden=true;$('send').hidden=false};
 async function copy(value){try{await navigator.clipboard.writeText(value);status('Copiado.')}catch{status('No se pudo copiar automáticamente. Selecciona el texto para copiarlo.')}}
 $('copyLink').onclick=()=>copy(link());$('copySecret').onclick=()=>copy(privateCode());
@@ -105,5 +121,5 @@ $('downloadAllImages').onclick=()=>{if(ownerData&&!ownerData.locked)downloadExpo
 $('copyDonation').onclick=async()=>{const b=$('copyDonation');try{await navigator.clipboard.writeText('Banco Guayaquil\nPlua Jimenez Luis Ricardo\nCuenta de ahorros: 0055390856\nCI: 0958894834');b.textContent='Datos copiados';setTimeout(()=>b.textContent='Copiar datos bancarios',2000)}catch{b.textContent='Selecciona y copia los datos'}};
 document.querySelectorAll('input[name=model]').forEach(input=>input.addEventListener('change',()=>{const preview=document.querySelector('.e1');for(const model of models)preview.classList.remove('model-'+model);preview.classList.add('model-'+selected('model'))}));
 document.querySelectorAll('input[name=color]').forEach(input=>input.addEventListener('change',()=>{const preview=document.querySelector('.e1');preview.style.setProperty('--env',colorValues[selected('color')]);}));
-(async()=>{const id=new URLSearchParams(location.search).get('b');const saved=readSaved();try{if(id){boxId=id;if(!ID.test(id))throw Error('Enlace de buzón inválido.');await loadPublic()}else if(saved&&ID.test(saved.id)&&TOKEN.test(saved.token)){boxId=saved.id;token=saved.token;await loadOwner()}}catch(e){show('home');if(!id&&saved&&ID.test(saved.id||'')&&TOKEN.test(saved.token||'')){$('privateCode').value=saved.id+'.'+saved.token;status('No se pudo recuperar el buzón ahora. Tu código sigue guardado; pulsa Entrar a mi buzón para volver a intentar.')}else status(e.message)}countdown();setInterval(countdown,1000);setInterval(()=>{if(isOwner&&!document.hidden)loadOwner().catch(()=>{})},30000)})();
+(async()=>{const id=new URLSearchParams(location.search).get('b');const saved=readSaved();try{if(id){boxId=id;if(!ID.test(id))throw Error('Enlace de buzón inválido.');await loadPublic()}else if(saved&&ID.test(saved.id)&&TOKEN.test(saved.token)){boxId=saved.id;token=saved.token;status('Recuperando tu buzón…');await loadOwner()}else show('home')}catch(e){show('home');if(!id&&saved&&ID.test(saved.id||'')&&TOKEN.test(saved.token||'')){$('privateCode').value=saved.id+'.'+saved.token;status('No se pudo recuperar el buzón ahora. Tu código sigue guardado; pulsa Entrar a mi buzón para volver a intentar.')}else status(e.message)}countdown();setInterval(countdown,1000);setInterval(()=>{if(document.hidden||sending)return;const now=Date.now();if(now-lastPoll<(isOwner&&!lastLocked?30000:12000))return;lastPoll=now;if(isOwner)loadOwner().catch(()=>{});else if(document.body.dataset.view==='visitor')loadPublic({animate:true}).catch(()=>{})},12000)})();
 
