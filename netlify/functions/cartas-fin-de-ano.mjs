@@ -1,4 +1,5 @@
 import {getStore} from '@netlify/blobs';
+import {bridge} from '../lib/midnight-db.mjs';
 import {randomBytes,createHash,timingSafeEqual} from 'node:crypto';
 const OPEN=Date.parse('2027-01-01T05:00:00Z');
 // Owner-authorized early opening of this specific mailbox; all other mailboxes keep the midnight lock.
@@ -62,5 +63,5 @@ export function createHandler(storeFactory,now=Date.now){
   }catch(e){console.error('Cartas de fin de año:',e?.name);return fail('No pudimos conectar. Inténtalo nuevamente.',503);}
  };
 }
-export default createHandler(()=>getStore({name:'cartas-fin-de-ano-v1',consistency:'strong'}));
+export default createHandler(()=>bridge(getStore({name:'cartas-fin-de-ano-v1',consistency:'strong'})));
 
