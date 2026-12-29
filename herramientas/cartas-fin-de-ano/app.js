@@ -1,6 +1,6 @@
 'use strict';
 const $=id=>document.getElementById(id), BASE='/.netlify/functions/cartas-fin-de-ano', STORE='medianoche-2027-owner', ID=/^[a-f0-9]{24}$/, TOKEN=/^[a-f0-9]{48}$/;
-let boxId='',token='',isOwner=false,openAt=Date.parse('2027-01-01T05:00:00Z'),offset=0,currentLetter=null,lastLocked=true,ownerData=null,page=0,renderKey='',sceneCount=-1,loadingOwner=false,loadingPublic=false,deliveryId=0,sending=false,lastPoll=0,recipientName='';
+let boxId='',token='',isOwner=false,openAt=Date.parse('2027-01-01T05:00:00Z'),offset=0,currentLetter=null,lastLocked=true,ownerData=null,page=0,renderKey='',sceneCount=-1,loadingOwner=false,loadingPublic=false,deliveryId=0,sending=false,lastPoll=0,polling=false,recipientName='';
 const models=['classic','heart','scroll','postcard','star'];
 const palette=['gold','rose','blue','green','ivory','violet','coral','mint'];
 const colorValues={gold:'#eac27c',rose:'#dfa4b8',blue:'#a7c6e5',green:'#a6d7bb',ivory:'#f4e7d0',violet:'#c6a7f2',coral:'#ffac91',mint:'#a9efdc'};
@@ -95,10 +95,25 @@ function renderLetters(d){
  const node=document.createElement('button');node.type='button';node.className='received inside-received';node.setAttribute('aria-label','Abrir carta de '+letter.sender);node.onclick=()=>openLetter(letter);
  node.append(envelope(letter.color,letter.model));const label=document.createElement('span');label.className='env-label';label.textContent=letter.sender;node.append(label);$('letters').append(node)
 }
+async function pollMailbox(force=false){
+ if(document.hidden||sending||polling||loadingOwner||loadingPublic)return;
+ const view=document.body.dataset.view;if(view!=='owner'&&view!=='visitor')return;
+ const now=Date.now();if(!force&&now-lastPoll<(view==='owner'?5000:10000))return;
+ lastPoll=now;polling=true;
+ try{
+  if(view==='owner'){
+   // Check the lightweight public counter first; fetch private letters only if needed.
+   const d=await api('public');
+   if(d.count!==sceneCount||lastLocked&&d.serverTime>=d.openAt)await loadOwner();
+  }else await loadPublic({animate:true});
+ }catch{}finally{polling=false}
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)pollMailbox(true)});
+window.addEventListener('online',()=>pollMailbox(true));
 async function loadOwner(){
  if(loadingOwner)return;loadingOwner=true;
  try{const d=await api('owner',{auth:true});const newArrival=isOwner&&sceneCount!==-1&&d.count>sceneCount;
-  if(newArrival&&!d.locked&&page===Math.max(0,sceneCount-1))page=Math.max(0,d.count-1);
+  if(newArrival&&!d.locked&&!$('letterDialog').open&&page===Math.max(0,sceneCount-1))page=Math.max(0,d.count-1);
   isOwner=true;lastLocked=d.locked;save();show('owner');$('ownerTitle').textContent='Hola, '+d.name;$('shareUrl').value=link();$('secret').value=privateCode();renderLetters(d);if(newArrival){const received=(d.locked?d.envelopes:d.letters)||[];const latest=received.at(-1);await arrival(latest?.color||palette[(d.count-1)%palette.length],latest?.model)}updateScene(d)
  }finally{loadingOwner=false}
 }
@@ -134,7 +149,6 @@ $('another').onclick=()=>{document.body.classList.remove('delivery-flow');$('sen
 async function copy(value){try{await navigator.clipboard.writeText(value);status('Copiado.')}catch{status('No se pudo copiar automáticamente. Selecciona el texto para copiarlo.')}}
 $('copyLink').onclick=()=>copy(link());$('copySecret').onclick=()=>copy(privateCode());
 $('shareLink').onclick=async()=>{if(navigator.share){try{await navigator.share({title:'Mi buzón de fin de año',text:'Déjame una carta para empezar 2027 ✨',url:link()})}catch(e){if(e.name!=='AbortError')await copy(link())}}else await copy(link())};
-$('refresh').onclick=()=>loadOwner().catch(e=>status(e.message));
 $('logout').onclick=()=>{if(!confirm('¿Cerrar sesión en este dispositivo? Tus cartas no se borrarán. Necesitarás el código privado para volver.'))return;try{localStorage.removeItem(STORE)}catch{}location.href=location.pathname};
 $('closeLetter').onclick=()=>$('letterDialog').close();$('readPrevious').onclick=()=>moveReading(-1);$('readNext').onclick=()=>moveReading(1);
 let exporting=false;
@@ -144,5 +158,5 @@ $('downloadAllPdf').onclick=()=>{if(ownerData&&!ownerData.locked)downloadExport(
 $('copyDonation').onclick=async()=>{const b=$('copyDonation');try{await navigator.clipboard.writeText('Banco Guayaquil\nPlua Jimenez Luis Ricardo\nCuenta de ahorros: 0055390856\nCI: 0958894834');b.textContent='Datos copiados';setTimeout(()=>b.textContent='Copiar datos bancarios',2000)}catch{b.textContent='Selecciona y copia los datos'}};
 
 document.querySelectorAll('input[name=color]').forEach(input=>input.addEventListener('change',()=>{document.querySelectorAll('.model-option>.envelope').forEach(preview=>preview.style.setProperty('--env',colorValues[selected('color')]))}));
-(async()=>{const id=new URLSearchParams(location.search).get('b');const saved=readSaved();try{if(id){boxId=id;if(!ID.test(id))throw Error('Enlace de buzón inválido.');await loadPublic()}else if(saved&&ID.test(saved.id)&&TOKEN.test(saved.token)){boxId=saved.id;token=saved.token;status('Recuperando tu buzón…');await loadOwner()}else show('home')}catch(e){show('home');if(!id&&saved&&ID.test(saved.id||'')&&TOKEN.test(saved.token||'')){$('privateCode').value=saved.id+'.'+saved.token;status('No se pudo recuperar el buzón ahora. Tu código sigue guardado; pulsa Entrar a mi buzón para volver a intentar.')}else status(e.message)}countdown();setInterval(countdown,1000);setInterval(()=>{if(document.hidden||sending)return;const now=Date.now();if(now-lastPoll<(isOwner&&!lastLocked?30000:12000))return;lastPoll=now;if(isOwner)loadOwner().catch(()=>{});else if(document.body.dataset.view==='visitor')loadPublic({animate:true}).catch(()=>{})},12000)})();
+(async()=>{const id=new URLSearchParams(location.search).get('b');const saved=readSaved();try{if(id){boxId=id;if(!ID.test(id))throw Error('Enlace de buzón inválido.');await loadPublic()}else if(saved&&ID.test(saved.id)&&TOKEN.test(saved.token)){boxId=saved.id;token=saved.token;status('Recuperando tu buzón…');await loadOwner()}else show('home')}catch(e){show('home');if(!id&&saved&&ID.test(saved.id||'')&&TOKEN.test(saved.token||'')){$('privateCode').value=saved.id+'.'+saved.token;status('No se pudo recuperar el buzón ahora. Tu código sigue guardado; pulsa Entrar a mi buzón para volver a intentar.')}else status(e.message)}countdown();setInterval(countdown,1000);setInterval(pollMailbox,5000)})();
 
