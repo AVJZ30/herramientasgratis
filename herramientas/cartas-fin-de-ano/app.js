@@ -101,12 +101,11 @@ $('create').onsubmit=e=>{e.preventDefault();busy(e.currentTarget,async()=>{const
 
 $('recover').onsubmit=e=>{e.preventDefault();busy(e.currentTarget,async()=>{const [id,key,...extra]=$('privateCode').value.trim().split('.');if(!ID.test(id||'')||!TOKEN.test(key||'')||extra.length)throw Error('Código privado inválido.');boxId=id;token=key;await loadOwner()})};
 document.querySelectorAll('input[name=theme]').forEach(x=>x.onchange=()=>document.body.dataset.theme=x.value);
-$('anon').onchange=()=>{$('sender').disabled=$('anon').checked;$('sender').required=!$('anon').checked};
 $('message').oninput=()=>$('chars').textContent=$('message').value.length+' / 2000';
 $('send').onsubmit=e=>{e.preventDefault();busy(e.currentTarget,async()=>{
  const color=selected('color'),model=selected('model');sending=true;
  try{
-  await api('send',{body:{sender:$('sender').value,anonymous:$('anon').checked,message:$('message').value,color,model}});
+  await api('send',{body:{sender:$('sender').value,anonymous:false,message:$('message').value,color,model}});
   // The message is already stored. Keep the visitor at the box until the animation is done.
   document.body.classList.add('delivery-flow');$('send').hidden=true;$('sent').hidden=true;
   await arrival(color,model,true);
@@ -115,7 +114,7 @@ $('send').onsubmit=e=>{e.preventDefault();busy(e.currentTarget,async()=>{
   $('sentText').textContent=Date.now()+offset>=openAt?'Ya podrá leerla en su buzón.':'Tu carta quedó guardada y podrá abrirla al llegar la medianoche.';
   $('sent').hidden=false;$('sentTitle').focus({preventScroll:true});
   if($('sent').getBoundingClientRect().bottom>innerHeight)$('sent').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'nearest'});
-  for(let i=0;i<10&&loadingPublic;i++)await new Promise(r=>setTimeout(r,100));await loadPublic().catch(()=>{});$('send').reset();$('anon').onchange();$('message').oninput();
+  for(let i=0;i<10&&loadingPublic;i++)await new Promise(r=>setTimeout(r,100));await loadPublic().catch(()=>{});$('send').reset();$('message').oninput();
  }finally{sending=false}
 })};
 $('another').onclick=()=>{document.body.classList.remove('delivery-flow');$('sent').hidden=true;$('send').hidden=false;$('panel').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'start'})};
