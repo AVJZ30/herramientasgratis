@@ -65,3 +65,18 @@ body[data-unlocked=true] .mailbox{animation:none;transform:translateY(-15px) rot
 @media(max-width:780px){.stage{height:305px}.mailbox{scale:.88}.platform{width:235px;height:64px;bottom:22px}.floor{bottom:11px}.delivery-flow .stage{height:300px}.delivery-flow .mailbox{scale:.9}.delivery-result{padding:0 6px;margin-top:8px}.delivery-flow .scene-copy h1{font-size:clamp(35px,9vw,50px)}body[data-unlocked=true] .letter-orbit .inside-received{width:88px;top:45%}}
 @media(max-width:390px){.stage{height:284px}.mailbox{scale:.75}.platform{width:204px;height:52px;bottom:22px}.delivery-flow .stage{height:278px}.delivery-flow .mailbox{scale:.78}body[data-unlocked=true] .letter-orbit .inside-received{width:77px}}
 @media(prefers-reduced-motion:reduce){.delivery-result,.mail-window #insideMail i{animation:none}.box-front{transition:none}}
+
+/* Each envelope keeps its selected model and color through the reading animation. */
+.opening-envelope[data-model=heart]{width:min(70vw,300px);aspect-ratio:1.1;clip-path:polygon(50% 100%,5% 54%,0 32%,8% 11%,25% 0,42% 6%,50% 16%,58% 6%,75% 0,92% 11%,100% 32%,95% 54%)}
+.opening-envelope[data-model=star]{width:min(70vw,295px);aspect-ratio:1.04;clip-path:polygon(50% 0,65% 31%,100% 38%,74% 62%,80% 100%,50% 81%,20% 100%,26% 62%,0 38%,35% 31%)} 
+.opening-envelope[data-model=scroll] .opening-back,.opening-envelope[data-model=scroll] .opening-pocket{border-radius:32px 12px;background:linear-gradient(90deg,#0003,transparent 14%,#fff4 46%,transparent 83%,#0003),var(--env)}
+.opening-envelope[data-model=scroll] .opening-flap{background:linear-gradient(130deg,#fff7,#0002),var(--env)}
+.opening-envelope[data-model=postcard] .opening-back{border:4px solid #fff7}
+.opening-envelope[data-model=postcard] .opening-pocket{background:linear-gradient(90deg,transparent 47%,#fff6 48% 49%,transparent 50%),repeating-linear-gradient(0deg,transparent 0 16px,#fff3 17px 18px),var(--env);clip-path:none}
+.paper-letter{border:2px solid var(--letter-accent,#ecc680)}
+.reading-model{width:64px;margin:0 auto 14px}.reading-model .envelope{width:100%;margin:0 auto;pointer-events:none}
+.paper-letter[data-model=scroll]{border-radius:16px 5px;background:linear-gradient(90deg,#ddc9a4,#fff7e8 8%,#fff7e8 92%,#ddc9a4)}
+.paper-letter[data-model=postcard]{border-style:double;border-width:5px}
+.reading-position{color:#725e59;font-size:13px;text-align:center;margin:18px 0 8px}
+.reading-nav{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.reading-nav .primary,.reading-nav .secondary{flex:1;margin:0;min-width:110px;text-align:center}.reading-nav .primary{background:#4c3c4b;color:#fff9ed;border-color:#4c3c4b}
+@media(max-width:400px){.reading-nav .primary,.reading-nav .secondary{min-width:100%}}

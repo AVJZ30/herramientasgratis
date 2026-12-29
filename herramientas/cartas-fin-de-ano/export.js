@@ -24,13 +24,22 @@
  }
  function layout(letter){const c=canvas(1,1),ctx=c.getContext('2d');ctx.font='37px Georgia, "Noto Color Emoji", serif';const lines=wrap(ctx,letter.message,W-M*2-40);c.width=1;return lines}
  function star(ctx,x,y,r,color){ctx.fillStyle=color;ctx.beginPath();for(let i=0;i<8;i++){const a=i*Math.PI/4-Math.PI/2,rad=i%2?r*.22:r;ctx.lineTo(x+Math.cos(a)*rad,y+Math.sin(a)*rad)}ctx.closePath();ctx.fill()}
+ function modelMark(ctx,model,x,y,r,color){
+  ctx.save();ctx.translate(x,y);ctx.fillStyle=color;ctx.strokeStyle=color;ctx.lineWidth=3;
+  if(model==='heart'){ctx.beginPath();ctx.moveTo(0,r*.92);ctx.bezierCurveTo(-r*1.8,-r*.22,-r*.82,-r*1.35,0,-r*.48);ctx.bezierCurveTo(r*.82,-r*1.35,r*1.8,-r*.22,0,r*.92);ctx.fill()}
+  else if(model==='star'){ctx.beginPath();for(let i=0;i<10;i++){const a=i*Math.PI/5-Math.PI/2,d=i%2?r*.46:r;ctx.lineTo(Math.cos(a)*d,Math.sin(a)*d)}ctx.closePath();ctx.fill()}
+  else if(model==='scroll'){ctx.fillRect(-r*.83,-r*.75,r*1.66,r*1.5);ctx.beginPath();ctx.ellipse(0,-r*.75,r,.22*r,0,0,Math.PI*2);ctx.ellipse(0,r*.75,r,.22*r,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#fff7e8';ctx.fillRect(-r*.13,-r*.75,r*.26,r*1.5)}
+  else if(model==='postcard'){ctx.strokeRect(-r,-r*.65,2*r,1.3*r);ctx.fillRect(r*.3,-r*.46,r*.45,r*.45);ctx.beginPath();ctx.moveTo(0,-r*.48);ctx.lineTo(0,r*.48);ctx.stroke()}
+  else star(ctx,0,0,r,color);
+  ctx.restore()
+ }
  function draw(letter,recipient,lines,page,pages,height=H){
   const scale=Math.min(1,16000/height);const c=canvas(Math.round(W*scale),Math.round(height*scale)),ctx=c.getContext('2d'),accent=colors[letter.color]||colors.gold;ctx.scale(scale,scale);
   const bg=ctx.createLinearGradient(0,0,W,height);bg.addColorStop(0,'#fffbef');bg.addColorStop(1,'#f2e4cb');ctx.fillStyle=bg;ctx.fillRect(0,0,W,height);
   ctx.strokeStyle=accent;ctx.lineWidth=3;ctx.strokeRect(48,48,W-96,height-96);ctx.strokeStyle='#d4ba91';ctx.lineWidth=1;ctx.strokeRect(61,61,W-122,height-122);
   for(const [x,y] of [[82,82],[W-82,82],[82,height-82],[W-82,height-82]])star(ctx,x,y,15,accent);
   ctx.textAlign='center';ctx.fillStyle=accent;ctx.font='bold 22px system-ui,sans-serif';ctx.fillText('CARTAS DE MEDIANOCHE · 2027',W/2,113);
-  star(ctx,W/2,158,20,accent);
+  modelMark(ctx,letter.model,W/2,158,24,accent);
   const title='De '+letter.sender;let size=52;while(size>25){ctx.font=size+'px Georgia, serif';if(ctx.measureText(title).width<W-M*2)break;size-=2}
   ctx.fillStyle='#352c3a';ctx.fillText(title,W/2,228);
   ctx.font='24px system-ui,sans-serif';ctx.fillStyle='#776a62';let who='Para '+recipient;while(ctx.measureText(who).width>W-M*2&&who.length>1)who=who.slice(0,-2)+'…';ctx.fillText(who,W/2,267);
@@ -58,21 +67,24 @@
   obj=2+pages.length*3;const start=pos;append('xref\n0 '+(obj+1)+'\n0000000000 65535 f \n');for(let i=1;i<=obj;i++)append(String(offsets[i]).padStart(10,'0')+' 00000 n \n');append('trailer\n<< /Size '+(obj+1)+' /Root 1 0 R >>\nstartxref\n'+start+'\n%%EOF\n');
   return new Blob(chunks,{type:'application/pdf'})
  }
- const crcTable=Uint32Array.from({length:256},(_,n)=>{for(let k=0;k<8;k++)n=(n&1)?0xedb88320^(n>>>1):n>>>1;return n>>>0});
- const crc32=data=>{let v=0xffffffff;for(const x of data)v=crcTable[(v^x)&255]^(v>>>8);return(v^0xffffffff)>>>0};
- function record(size,fn){const b=new Uint8Array(size);fn(new DataView(b.buffer));return b}
- async function zipImages(letters,recipient){
-  if(!letters.length)throw Error('No tienes cartas para descargar.');
-  const parts=[],central=[];let pos=0,centralSize=0;
-  for(let i=0;i<letters.length;i++){
-   const name=bytes('carta-'+String(i+1).padStart(3,'0')+'.png'),data=new Uint8Array(await(await png(letters[i],recipient)).arrayBuffer()),crc=crc32(data);
-   const local=record(30,v=>{v.setUint32(0,0x04034b50,true);v.setUint16(4,20,true);v.setUint32(14,crc,true);v.setUint32(18,data.length,true);v.setUint32(22,data.length,true);v.setUint16(26,name.length,true)});
-   const dir=record(46,v=>{v.setUint32(0,0x02014b50,true);v.setUint16(4,20,true);v.setUint16(6,20,true);v.setUint32(16,crc,true);v.setUint32(20,data.length,true);v.setUint32(24,data.length,true);v.setUint16(28,name.length,true);v.setUint32(42,pos,true)});
-   parts.push(local,name,data);central.push(dir,name);pos+=local.length+name.length+data.length;centralSize+=dir.length+name.length;await new Promise(r=>setTimeout(r,0))
+ // Compose a single keepsake image. Large collections use one SVG image with
+ // embedded full-resolution cards rather than shrinking messages into unreadable pixels.
+ async function allImage(letters,recipient){
+  const pages=[];for(const letter of letters){const lines=layout(letter),num=Math.ceil(lines.length/MAX);for(let i=0;i<num;i++)pages.push({letter,lines:lines.slice(i*MAX,(i+1)*MAX),page:i+1,pages:num})}
+  if(!pages.length)throw Error('No tienes cartas para descargar.');
+  const cols=Math.min(7,Math.max(1,Math.round(Math.sqrt(pages.length*H/W)))),rows=Math.ceil(pages.length/cols),gap=32;
+  const width=cols*W+(cols+1)*gap,height=rows*H+(rows+1)*gap;
+  const scale=Math.min(1,4096/width,4096/height,Math.sqrt(12000000/(width*height)));
+  const position=i=>[gap+(i%cols)*(W+gap),gap+Math.floor(i/cols)*(H+gap)];
+  if(scale>=.56){
+   const c=canvas(Math.floor(width*scale),Math.floor(height*scale)),ctx=c.getContext('2d');ctx.scale(scale,scale);ctx.fillStyle='#252035';ctx.fillRect(0,0,width,height);
+   for(let i=0;i<pages.length;i++){const p=pages[i],card=draw(p.letter,recipient,p.lines,p.page,p.pages),[x,y]=position(i);ctx.drawImage(card,x,y,W,H);card.width=1;card.height=1;await new Promise(r=>setTimeout(r,0))}
+   return imageBlob(c)
   }
-  const end=record(22,v=>{v.setUint32(0,0x06054b50,true);v.setUint16(8,letters.length,true);v.setUint16(10,letters.length,true);v.setUint32(12,centralSize,true);v.setUint32(16,pos,true)});
-  return new Blob([...parts,...central,end],{type:'application/zip'})
+  const parts=[`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="100%" height="100%" fill="#252035"/>`];
+  for(let i=0;i<pages.length;i++){const p=pages[i],card=draw(p.letter,recipient,p.lines,p.page,p.pages),[x,y]=position(i),url=card.toDataURL('image/jpeg',.90);card.width=1;card.height=1;parts.push(`<image x="${x}" y="${y}" width="${W}" height="${H}" href="${url}"/>`);await new Promise(r=>setTimeout(r,0))}
+  parts.push('</svg>');return new Blob(parts,{type:'image/svg+xml'})
  }
  function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)}
- window.MidnightExport={png,pdf,zipImages,download};
+ window.MidnightExport={png,pdf,allImage,download};
 })();

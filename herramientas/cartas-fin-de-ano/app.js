@@ -23,7 +23,7 @@ function countdown(){
  if(isOwner&&ownerData?.previewUnlocked&&remaining>0){$('date').textContent='Apertura anticipada habilitada para tu buzón. Ya puedes leer y descargar tus cartas.';return}
  if(remaining<=0){$('date').textContent='¡Feliz 2027! Tus cartas ya se pueden abrir.';if(isOwner&&lastLocked&&!loadingOwner)loadOwner().catch(e=>status(e.message))}
 }
-function envelope(color='gold',model='classic'){const e=document.createElement('div');const safe=palette.includes(color)?color:'gold';const shape=models.includes(model)?model:'classic';e.className='envelope '+safe+' model-'+shape;e.style.setProperty('--env',colorValues[safe]);e.append(document.createElement('i'));const b=document.createElement('b');b.textContent='✦';e.append(b);return e}
+function envelope(color='gold',model='classic'){const e=document.createElement('div');const safe=palette.includes(color)?color:'gold';const shape=models.includes(model)?model:'classic';e.className='envelope '+safe+' model-'+shape;e.style.setProperty('--env',colorValues[safe]);e.append(document.createElement('i'));const b=document.createElement('b');b.textContent=({heart:'♥',star:'★',postcard:'✧'})[shape]||'✦';e.append(b);return e}
 async function scrollToStage(){
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches,stage=$('stage');
  const r=stage.getBoundingClientRect(),viewport=window.innerHeight;
@@ -66,11 +66,23 @@ function renderInside(d){
 }
 function openLetter(letter){
  currentLetter=letter;$('letterSender').textContent='De '+letter.sender;$('letterBody').textContent=letter.message;
- const stage=$('letterDialog').querySelector('.opening-stage'),env=stage.querySelector('.opening-envelope');
- env.style.setProperty('--env',colorValues[letter.color]||colorValues.gold);env.dataset.model=models.includes(letter.model)?letter.model:'classic';stage.classList.remove('animate');$('letterDialog').showModal();void stage.offsetWidth;stage.classList.add('animate')
+ const stage=$('letterDialog').querySelector('.opening-stage'),env=stage.querySelector('.opening-envelope'),paper=stage.querySelector('.paper-letter');
+ const model=models.includes(letter.model)?letter.model:'classic',color=colorValues[letter.color]||colorValues.gold;
+ env.style.setProperty('--env',color);env.dataset.model=model;env.querySelector('.opening-seal').textContent=({heart:'♥',star:'★',postcard:'✧'})[model]||'✦';
+ paper.dataset.model=model;paper.style.setProperty('--letter-accent',color);$('readingModel').replaceChildren(envelope(letter.color,model));
+ updateReadingNav();stage.classList.remove('animate');if(!$('letterDialog').open)$('letterDialog').showModal();paper.scrollTop=0;$('letterDialog').scrollTop=0;void stage.offsetWidth;stage.classList.add('animate')
+}
+function updateReadingNav(){
+ const letters=ownerData?.letters||[],i=letters.findIndex(l=>l.id===currentLetter?.id);
+ $('readingPosition').textContent=i>=0?'Carta '+(i+1)+' de '+letters.length:'';
+ $('readPrevious').hidden=i<=0;$('readNext').textContent=i>=0&&i<letters.length-1?'Seguir viendo cartas →':'Volver al buzón';
+}
+function moveReading(delta){const letters=ownerData?.letters||[],index=letters.findIndex(l=>l.id===currentLetter?.id),target=index+delta;
+ if(index<0||target<0||target>=letters.length){if(delta>0)$('letterDialog').close();return}
+ page=target;renderLetters(ownerData);openLetter(letters[target])
 }
 function renderLetters(d){
- ownerData=d;document.body.dataset.unlocked=String(!d.locked);
+ ownerData=d;document.body.dataset.unlocked=String(!d.locked);if($('letterDialog').open){if(d.locked)$('letterDialog').close();else updateReadingNav()}
  const count=d.letters.length,total=Math.max(1,count);page=Math.min(page,total-1);
  $('countTitle').textContent=d.count+' '+(d.count===1?'carta':'cartas');
  $('lockText').textContent=d.locked?'Las cartas están guardadas dentro del buzón hasta el 1 de enero.':d.count?'Abre el sobre que aparece dentro de la caja. Usa las flechas para ver los demás.':'Todavía no has recibido cartas. Comparte tu enlace.';
@@ -124,14 +136,12 @@ $('copyLink').onclick=()=>copy(link());$('copySecret').onclick=()=>copy(privateC
 $('shareLink').onclick=async()=>{if(navigator.share){try{await navigator.share({title:'Mi buzón de fin de año',text:'Déjame una carta para empezar 2027 ✨',url:link()})}catch(e){if(e.name!=='AbortError')await copy(link())}}else await copy(link())};
 $('refresh').onclick=()=>loadOwner().catch(e=>status(e.message));
 $('logout').onclick=()=>{if(!confirm('¿Cerrar sesión en este dispositivo? Tus cartas no se borrarán. Necesitarás el código privado para volver.'))return;try{localStorage.removeItem(STORE)}catch{}location.href=location.pathname};
-$('closeLetter').onclick=()=>$('letterDialog').close();
+$('closeLetter').onclick=()=>$('letterDialog').close();$('readPrevious').onclick=()=>moveReading(-1);$('readNext').onclick=()=>moveReading(1);
 let exporting=false;
-async function downloadExport(button,fn,name){if(exporting)return;exporting=true;const previous=button.textContent;button.disabled=true;button.textContent='Preparando…';try{const b=await fn();MidnightExport.download(b,name);status('Archivo preparado.')}catch(e){status(e.message||'No pudimos crear el archivo.');if($('letterDialog').open)alert(e.message||'No pudimos crear el archivo.')}finally{button.textContent=previous;button.disabled=false;exporting=false}}
+async function downloadExport(button,fn,name){if(exporting)return;exporting=true;const previous=button.textContent;button.disabled=true;button.textContent='Preparando…';try{const b=await fn();MidnightExport.download(b,b.type==='image/svg+xml'?name.replace(/\.png$/,'.svg'):name);status('Archivo preparado.')}catch(e){status(e.message||'No pudimos crear el archivo.');if($('letterDialog').open)alert(e.message||'No pudimos crear el archivo.')}finally{button.textContent=previous;button.disabled=false;exporting=false}}
 const recipient=()=>ownerData?.name||'Ti';
-$('saveLetterPdf').onclick=()=>{if(currentLetter)downloadExport($('saveLetterPdf'),()=>MidnightExport.pdf([currentLetter],recipient()),'carta-2027.pdf')};
-$('saveLetterImage').onclick=()=>{if(currentLetter)downloadExport($('saveLetterImage'),()=>MidnightExport.png(currentLetter,recipient()),'carta-2027.png')};
 $('downloadAllPdf').onclick=()=>{if(ownerData&&!ownerData.locked)downloadExport($('downloadAllPdf'),()=>MidnightExport.pdf(ownerData.letters,recipient()),'mis-cartas-2027.pdf')};
-$('downloadAllImages').onclick=()=>{if(ownerData&&!ownerData.locked)downloadExport($('downloadAllImages'),()=>MidnightExport.zipImages(ownerData.letters,recipient()),'mis-cartas-2027.zip')};
+$('downloadAllImages').onclick=()=>{if(ownerData&&!ownerData.locked)downloadExport($('downloadAllImages'),()=>MidnightExport.allImage(ownerData.letters,recipient()),'mis-cartas-2027.png')};
 $('copyDonation').onclick=async()=>{const b=$('copyDonation');try{await navigator.clipboard.writeText('Banco Guayaquil\nPlua Jimenez Luis Ricardo\nCuenta de ahorros: 0055390856\nCI: 0958894834');b.textContent='Datos copiados';setTimeout(()=>b.textContent='Copiar datos bancarios',2000)}catch{b.textContent='Selecciona y copia los datos'}};
 
 document.querySelectorAll('input[name=color]').forEach(input=>input.addEventListener('change',()=>{document.querySelectorAll('.model-option>.envelope').forEach(preview=>preview.style.setProperty('--env',colorValues[selected('color')]))}));
