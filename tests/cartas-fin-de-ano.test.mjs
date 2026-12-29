@@ -9,14 +9,14 @@ test('public send, private ownership, midnight lock and independent messages',as
  const store={get:async k=>db.get(k),setJSON:async(k,v)=>db.set(k,v),list:async({prefix})=>({blobs:[...db.keys()].filter(k=>k.startsWith(prefix)).map(key=>({key}))})};
  const handler=createHandler(()=>store,()=>clock);
  const call=async(action,id='',body,token)=>{const res=await handler(new Request('https://example.test/api?action='+action+'&id='+id,{method:body?'POST':'GET',headers:{...(token?{authorization:'Bearer '+token}:{})},...(body?{body:JSON.stringify(body)}:{})}));return [res.status,await res.json()]};
- const [created,box]=await call('create','',{name:'Luz',theme:'aurora'});assert.equal(created,201);assert.equal(box.token.length,48);
+ const [created,box]=await call('create','',{name:'Luz',theme:'violeta'});assert.equal(created,201);assert.equal(box.token.length,48);
  assert.equal(JSON.stringify(db.get('box/'+box.id)).includes(box.token),false);
- const sends=await Promise.all([call('send',box.id,{sender:'Ana',message:'Feliz año',color:'gold'}),call('send',box.id,{anonymous:true,message:'Un abrazo',color:'rose'})]);assert.deepEqual(sends.map(x=>x[0]),[201,201]);
+ const sends=await Promise.all([call('send',box.id,{sender:'Ana',message:'Feliz año',color:'gold'}),call('send',box.id,{anonymous:true,message:'Un abrazo',color:'mint'})]);assert.deepEqual(sends.map(x=>x[0]),[201,201]);
  const [_, pub]=await call('public',box.id);assert.equal(pub.count,2);assert.equal(pub.letters,undefined);assert.equal(pub.secretHash,undefined);
  assert.equal((await call('owner',box.id))[0],401);assert.equal((await call('owner',box.id,undefined,'0'.repeat(48)))[0],401);
  const locked=(await call('owner',box.id,undefined,box.token))[1];assert.equal(locked.locked,true);assert.deepEqual(locked.letters,[]);
  clock=Date.parse('2027-01-01T05:00:00Z');
- const opened=(await call('owner',box.id,undefined,box.token))[1];assert.equal(opened.locked,false);assert.equal(opened.letters.length,2);assert.ok(opened.letters.some(x=>x.sender==='Anónimo'&&x.message==='Un abrazo'));
+ const opened=(await call('owner',box.id,undefined,box.token))[1];assert.equal(opened.locked,false);assert.equal(opened.letters.length,2);assert.ok(opened.letters.some(x=>x.sender==='Anónimo'&&x.message==='Un abrazo'&&x.color==='mint'));
  assert.equal((await call('public',box.id))[1].letters,undefined);
  assert.equal((await call('send',box.id,{sender:'',message:'',color:'gold'}))[0],400);
 });

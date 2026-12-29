@@ -1,7 +1,7 @@
 import {getStore} from '@netlify/blobs';
 import {randomBytes,createHash,timingSafeEqual} from 'node:crypto';
 const OPEN=Date.parse('2027-01-01T05:00:00Z');
-const THEMES=['noche','aurora','champagne'], COLORS=['gold','rose','blue','green','ivory'];
+const THEMES=['noche','aurora','champagne','violeta','fuego','hielo'], COLORS=['gold','rose','blue','green','ivory','violet','coral','mint'];
 const ID=/^[a-f0-9]{24}$/, TOKEN=/^[a-f0-9]{48}$/;
 const hash=v=>createHash('sha256').update(v).digest('hex');
 const clean=(v,max)=>typeof v==='string'?v.trim().slice(0,max):'';
@@ -55,3 +55,4 @@ export function createHandler(storeFactory,now=Date.now){
  };
 }
 export default createHandler(()=>getStore({name:'cartas-fin-de-ano-v1',consistency:'strong'}));
+
