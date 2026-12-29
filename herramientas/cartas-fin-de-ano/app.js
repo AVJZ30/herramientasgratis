@@ -1,15 +1,13 @@
 'use strict';
 const $=id=>document.getElementById(id), BASE='/.netlify/functions/cartas-fin-de-ano', STORE='medianoche-2027-owner', ID=/^[a-f0-9]{24}$/, TOKEN=/^[a-f0-9]{48}$/;
-let boxId='',token='',isOwner=false,openAt=Date.parse('2027-01-01T05:00:00Z'),offset=0,currentLetter=null,lastLocked=true,ownerData=null,page=0,renderKey='',sceneCount=-1,loadingOwner=false,loadingPublic=false,deliveryId=0,sending=false,lastPoll=0;
+let boxId='',token='',isOwner=false,openAt=Date.parse('2027-01-01T05:00:00Z'),offset=0,currentLetter=null,lastLocked=true,ownerData=null,page=0,renderKey='',sceneCount=-1,loadingOwner=false,loadingPublic=false,deliveryId=0,sending=false,lastPoll=0,recipientName='';
 const models=['classic','heart','scroll','postcard','star'];
 const palette=['gold','rose','blue','green','ivory','violet','coral','mint'];
 const colorValues={gold:'#eac27c',rose:'#dfa4b8',blue:'#a7c6e5',green:'#a6d7bb',ivory:'#f4e7d0',violet:'#c6a7f2',coral:'#ffac91',mint:'#a9efdc'};
-const slots=[[16,23,-17,20],[83,20,15,-20],[13,60,12,12],[87,58,-12,-15],[33,84,-9,18],[67,83,12,-18]];
-const PAGE_SIZE=slots.length;
 const status=m=>$('status').textContent=m;
 function readSaved(){try{return JSON.parse(localStorage.getItem(STORE))}catch{return null}}
 function save(){try{localStorage.setItem(STORE,JSON.stringify({id:boxId,token}))}catch{}}
-function show(section){const changed=document.body.dataset.view!==section;document.body.dataset.view=section;for(const x of ['home','owner','visitor'])$(x).hidden=x!==section;if(changed)status('');if(section!=='owner'){$('letters').replaceChildren();$('sceneNav').hidden=true;renderKey=''}if(section==='home')$('publicTotal').hidden=true}
+function show(section){const changed=document.body.dataset.view!==section;document.body.dataset.view=section;for(const x of ['home','owner','visitor'])$(x).hidden=x!==section;if(changed)status('');if(section!=='owner'){$('letters').replaceChildren();$('sceneNav').hidden=true;renderKey='';delete document.body.dataset.unlocked}if(section==='home')$('publicTotal').hidden=true}
 async function api(action,{id=boxId,body,auth=false}={}){
  const u=new URL(BASE,location.origin);u.searchParams.set('action',action);if(id)u.searchParams.set('id',id);
  const r=await fetch(u,{method:body?'POST':'GET',headers:{...(body?{'Content-Type':'application/json'}:{}),...(auth?{Authorization:'Bearer '+token}:{})},...(body?{body:JSON.stringify(body)}:{}),cache:'no-store'});
@@ -25,28 +23,45 @@ function countdown(){
  if(remaining<=0){$('date').textContent='¡Feliz 2027! Tus cartas ya se pueden abrir.';if(isOwner&&lastLocked&&!loadingOwner)loadOwner().catch(e=>status(e.message))}
 }
 function envelope(color='gold',model='classic'){const e=document.createElement('div');const safe=palette.includes(color)?color:'gold';const shape=models.includes(model)?model:'classic';e.className='envelope '+safe+' model-'+shape;e.style.setProperty('--env',colorValues[safe]);e.append(document.createElement('i'));const b=document.createElement('b');b.textContent='✦';e.append(b);return e}
+async function scrollToStage(){
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches,stage=$('stage');
+ const r=stage.getBoundingClientRect(),viewport=window.innerHeight;
+ const target=Math.max(0,Math.min(document.documentElement.scrollHeight-viewport,window.scrollY+r.top-Math.max(22,(viewport-r.height)/3)));
+ window.scrollTo({top:target,behavior:reduced?'instant':'smooth'});
+ if(!reduced)await new Promise(resolve=>{const start=performance.now();function frame(t){if(Math.abs(window.scrollY-target)<3||t-start>850)resolve();else requestAnimationFrame(frame)}requestAnimationFrame(frame)});
+}
 function arrival(color,model,reveal=false){
  const serial=++deliveryId,stage=$('stage'),layer=$('arrival'),notice=$('deliveryNotice');
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
- if(reveal&&stage.getBoundingClientRect().top<0&&innerWidth<=780)stage.scrollIntoView({behavior:reduced?'instant':'smooth',block:'center'});
- layer.replaceChildren();stage.classList.add('delivering');notice.hidden=true;
- const start=()=>{
-  if(serial!==deliveryId)return;
-  // Freeze the animated box and measure its actual projected slot in the viewport.
-  const scene=stage.getBoundingClientRect(),slot=$('mailSlot').getBoundingClientRect();
-  const x=slot.left+slot.width/2-scene.left,y=slot.top+slot.height/2-scene.top;
-  const e=envelope(color,model);e.classList.add('delivering-letter');layer.append(e);
-  e.style.left=x+'px';e.style.top=y+'px';e.style.setProperty('--from-x',Math.max(42,scene.width*.22)+'px');e.style.setProperty('--from-y',-Math.min(115,scene.height*.31)+'px');
-  let finished=false;const finish=()=>{if(serial!==deliveryId||finished)return;finished=true;layer.replaceChildren();stage.classList.remove('delivering');stage.classList.add('delivered');notice.textContent=reveal?'¡Tu carta entró en el buzón!':'Llegó una nueva carta';notice.hidden=false;setTimeout(()=>{if(serial===deliveryId){stage.classList.remove('delivered');notice.hidden=true}},2300)};
-  if(reduced)finish();else{e.addEventListener('animationend',finish,{once:true});setTimeout(finish,1700)}
- };
- if(reveal&&!reduced&&innerWidth<=780)setTimeout(start,350);else requestAnimationFrame(start);
+ layer.replaceChildren();stage.classList.remove('delivered');stage.classList.add('delivering');notice.hidden=true;
+ return new Promise(resolve=>{
+  const start=()=>{
+   if(serial!==deliveryId){resolve();return}
+   const scene=stage.getBoundingClientRect(),slot=$('mailSlot').getBoundingClientRect();
+   const x=slot.left+slot.width/2-scene.left,y=slot.top+slot.height/2-scene.top;
+   const e=envelope(color,model);e.classList.add('delivering-letter');layer.append(e);
+   e.style.left=x+'px';e.style.top=y+'px';e.style.setProperty('--from-x',Math.max(37,scene.width*.19)+'px');e.style.setProperty('--from-y',-Math.min(113,scene.height*.3)+'px');
+   let finished=false;
+   const finish=()=>{if(finished)return;finished=true;if(serial!==deliveryId){resolve();return}
+    layer.replaceChildren();stage.classList.remove('delivering');stage.classList.add('delivered');
+    if(!reveal){notice.textContent='Llegó una nueva carta';notice.hidden=false}
+    setTimeout(()=>{if(serial===deliveryId){stage.classList.remove('delivered');notice.hidden=true}},1800);resolve()
+   };
+   if(reduced)finish();else{e.addEventListener('animationend',finish,{once:true});setTimeout(finish,1700)}
+  };
+  if(reveal)scrollToStage().catch(()=>{}).then(()=>requestAnimationFrame(start));else requestAnimationFrame(start)
+ });
 }
 function updateScene(d){
- openAt=d.openAt;offset=d.serverTime-Date.now();document.body.dataset.theme=d.theme;
+ openAt=d.openAt;offset=d.serverTime-Date.now();recipientName=d.name;document.body.dataset.theme=d.theme;
  $('headline').textContent='El buzón de '+d.name;$('lead').textContent='Palabras para despedir 2026 y comenzar un nuevo año.';
- if(sceneCount!==d.count){$('totalNumber').textContent=String(d.count);$('totalLabel').textContent=d.count===1?'carta recibida':'cartas recibidas';$('publicTotal').hidden=false;$('publicTotal').classList.remove('count-change');void $('publicTotal').offsetWidth;$('publicTotal').classList.add('count-change');$('pile').replaceChildren(...Array.from({length:Math.min(d.count,7)},(_,i)=>envelope(palette[i%palette.length])));sceneCount=d.count}
+ if(sceneCount!==d.count){$('totalNumber').textContent=String(d.count);$('totalLabel').textContent=d.count===1?'carta recibida':'cartas recibidas';$('publicTotal').hidden=false;$('publicTotal').classList.remove('count-change');void $('publicTotal').offsetWidth;$('publicTotal').classList.add('count-change');renderInside(d);sceneCount=d.count}
  countdown()
+}
+function renderInside(d){
+ const stack=$('insideMail'),count=Math.min(d.count,9);
+ while(stack.children.length>count)stack.lastElementChild.remove();
+ while(stack.children.length<count){const i=stack.children.length,paper=document.createElement('i');paper.style.setProperty('--paper',colorValues[d.envelopes?.[i]?.color||palette[i%palette.length]]);paper.style.setProperty('--level',i);stack.append(paper)}
 }
 function openLetter(letter){
  currentLetter=letter;$('letterSender').textContent='De '+letter.sender;$('letterBody').textContent=letter.message;
@@ -54,42 +69,27 @@ function openLetter(letter){
  env.style.setProperty('--env',colorValues[letter.color]||colorValues.gold);env.dataset.model=models.includes(letter.model)?letter.model:'classic';stage.classList.remove('animate');$('letterDialog').showModal();void stage.offsetWidth;stage.classList.add('animate')
 }
 function renderLetters(d){
- ownerData=d;
- const count=d.locked?d.count:d.letters.length,total=Math.max(1,Math.ceil(count/PAGE_SIZE));
- page=Math.min(page,total-1);
+ ownerData=d;document.body.dataset.unlocked=String(!d.locked);
+ const count=d.letters.length,total=Math.max(1,count);page=Math.min(page,total-1);
  $('countTitle').textContent=d.count+' '+(d.count===1?'carta':'cartas');
- $('lockText').textContent=d.locked?'Cada sobre está sellado hasta el 1 de enero.':d.count?'Toca cualquiera de los sobres flotantes para abrirlo.':'Todavía no has recibido cartas. Comparte tu enlace.';
- $('archiveActions').hidden=d.locked||!d.letters.length;$('sceneNav').hidden=count<=PAGE_SIZE;
+ $('lockText').textContent=d.locked?'Las cartas están guardadas dentro del buzón hasta el 1 de enero.':d.count?'Abre el sobre que aparece dentro de la caja. Usa las flechas para ver los demás.':'Todavía no has recibido cartas. Comparte tu enlace.';
+ $('archiveActions').hidden=d.locked||!count;$('sceneNav').hidden=d.locked||count<=1;
  $('previousLetters').disabled=page===0;$('nextLetters').disabled=page>=total-1;
- $('letterPage').textContent=(page+1)+' / '+total+' · '+d.count+' cartas';
- const key=boxId+':'+d.locked+':'+page+':'+count+':'+(d.locked?(d.envelopes||[]).map(l=>l.id).join(','):d.letters.map(l=>l.id).join(','));
- if(key===renderKey)return;renderKey=key;
- const first=page*PAGE_SIZE,visible=d.locked?(Array.isArray(d.envelopes)?d.envelopes.slice(first,first+PAGE_SIZE):Array.from({length:Math.min(PAGE_SIZE,Math.max(0,count-first))},(_,i)=>({color:palette[(first+i)%palette.length]}))):d.letters.slice(first,first+PAGE_SIZE);
- const existing=new Map([...$('letters').children].map(n=>[n.dataset.key,n]));
- const next=[];
- visible.forEach((letter,i)=>{
-  const key=d.locked?'locked-'+(letter.id||first+i):letter.id;let node=existing.get(key);
-  if(!node){node=document.createElement(d.locked?'div':'button');node.className='received';node.dataset.key=key;
-   if(!d.locked){node.type='button';node.setAttribute('aria-label','Abrir carta de '+letter.sender);node.onclick=()=>openLetter(letter)}
-   else node.setAttribute('aria-label','Sobre sellado '+(first+i+1));
-   node.append(envelope(letter.color,letter.model));const label=document.createElement('span');label.className='env-label';label.textContent=d.locked?'Sellado':letter.sender;node.append(label)
-  }
-  const [x,y,angle,tilt]=slots[i];
-  for(const [k,v] of Object.entries({x:x+'%',y:y+'%',angle:angle+'deg',tilt:tilt+'deg',delay:(i*.08)+'s',floatDelay:(-i*.73)+'s'}))node.style.setProperty('--'+k,v);
-  next.push(node)
- });
- // Keep already visible envelopes mounted; only newly arrived ones animate.
- for(const node of [...$('letters').children])if(!next.includes(node))node.remove();
- for(const node of next)if(!node.parentNode)$('letters').append(node);
+ $('letterPage').textContent='Carta '+(page+1)+' de '+count;
+ const letter=d.locked?null:d.letters[page],key=boxId+':'+d.locked+':'+(letter?.id||'none');
+ if(key===renderKey)return;renderKey=key;$('letters').replaceChildren();
+ if(!letter)return;
+ const node=document.createElement('button');node.type='button';node.className='received inside-received';node.setAttribute('aria-label','Abrir carta de '+letter.sender);node.onclick=()=>openLetter(letter);
+ node.append(envelope(letter.color,letter.model));const label=document.createElement('span');label.className='env-label';label.textContent=letter.sender;node.append(label);$('letters').append(node)
 }
 async function loadOwner(){
  if(loadingOwner)return;loadingOwner=true;
  try{const d=await api('owner',{auth:true});const newArrival=isOwner&&sceneCount!==-1&&d.count>sceneCount;
-  if(newArrival&&page===Math.max(0,Math.ceil(sceneCount/PAGE_SIZE)-1))page=Math.max(0,Math.ceil(d.count/PAGE_SIZE)-1);
-  isOwner=true;lastLocked=d.locked;save();show('owner');$('ownerTitle').textContent='Hola, '+d.name;$('shareUrl').value=link();$('secret').value=privateCode();renderLetters(d);updateScene(d);if(newArrival){const received=(d.locked?d.envelopes:d.letters)||[];const latest=received.at(-1);arrival(latest?.color||palette[(d.count-1)%palette.length],latest?.model)}
+  if(newArrival&&!d.locked&&page===Math.max(0,sceneCount-1))page=Math.max(0,d.count-1);
+  isOwner=true;lastLocked=d.locked;save();show('owner');$('ownerTitle').textContent='Hola, '+d.name;$('shareUrl').value=link();$('secret').value=privateCode();renderLetters(d);if(newArrival){const received=(d.locked?d.envelopes:d.letters)||[];const latest=received.at(-1);await arrival(latest?.color||palette[(d.count-1)%palette.length],latest?.model)}updateScene(d)
  }finally{loadingOwner=false}
 }
-async function loadPublic({animate=false}={}){if(loadingPublic)return;loadingPublic=true;try{const d=await api('public');const arrived=animate&&sceneCount>=0&&d.count>sceneCount;show('visitor');$('visitorTitle').textContent='Escribe a '+d.name;$('publicCount').textContent='Solo el destinatario podrá leer las cartas.';updateScene(d);if(arrived)arrival(palette[(d.count-1)%palette.length],'classic')}finally{loadingPublic=false}}
+async function loadPublic({animate=false}={}){if(loadingPublic)return;loadingPublic=true;try{const d=await api('public');const arrived=animate&&!sending&&!document.hidden&&sceneCount>=0&&d.count>sceneCount;show('visitor');$('visitorTitle').textContent='Escribe a '+d.name;$('publicCount').textContent='Solo el destinatario podrá leer las cartas.';if(arrived)await arrival(palette[(d.count-1)%palette.length],'classic');updateScene(d)}finally{loadingPublic=false}}
 $('previousLetters').onclick=()=>{if(page>0&&ownerData){page--;renderLetters(ownerData)}};
 $('nextLetters').onclick=()=>{if(ownerData){page++;renderLetters(ownerData)}};
 const stage=$('stage');
@@ -103,8 +103,22 @@ $('recover').onsubmit=e=>{e.preventDefault();busy(e.currentTarget,async()=>{cons
 document.querySelectorAll('input[name=theme]').forEach(x=>x.onchange=()=>document.body.dataset.theme=x.value);
 $('anon').onchange=()=>{$('sender').disabled=$('anon').checked;$('sender').required=!$('anon').checked};
 $('message').oninput=()=>$('chars').textContent=$('message').value.length+' / 2000';
-$('send').onsubmit=e=>{e.preventDefault();busy(e.currentTarget,async()=>{const color=selected('color'),model=selected('model');sending=true;try{await api('send',{body:{sender:$('sender').value,anonymous:$('anon').checked,message:$('message').value,color,model}});arrival(color,model,true);$('send').hidden=true;$('sent').hidden=false;$('sent').querySelector('p').textContent=Date.now()+offset>=openAt?'El destinatario ya puede leerla.':'El destinatario podrá leerla cuando llegue la medianoche.';await loadPublic();$('send').reset();$('anon').onchange();$('message').oninput()}finally{sending=false}})};
-$('another').onclick=()=>{$('sent').hidden=true;$('send').hidden=false};
+$('send').onsubmit=e=>{e.preventDefault();busy(e.currentTarget,async()=>{
+ const color=selected('color'),model=selected('model');sending=true;
+ try{
+  await api('send',{body:{sender:$('sender').value,anonymous:$('anon').checked,message:$('message').value,color,model}});
+  // The message is already stored. Keep the visitor at the box until the animation is done.
+  document.body.classList.add('delivery-flow');$('send').hidden=true;$('sent').hidden=true;
+  await arrival(color,model,true);
+  // Confirm even if the subsequent count refresh temporarily fails.
+  $('sentTitle').textContent='¡Has enviado tu carta a '+recipientName+'!';
+  $('sentText').textContent=Date.now()+offset>=openAt?'Ya podrá leerla en su buzón.':'Tu carta quedó guardada y podrá abrirla al llegar la medianoche.';
+  $('sent').hidden=false;$('sentTitle').focus({preventScroll:true});
+  if($('sent').getBoundingClientRect().bottom>innerHeight)$('sent').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'nearest'});
+  for(let i=0;i<10&&loadingPublic;i++)await new Promise(r=>setTimeout(r,100));await loadPublic().catch(()=>{});$('send').reset();$('anon').onchange();$('message').oninput();
+ }finally{sending=false}
+})};
+$('another').onclick=()=>{document.body.classList.remove('delivery-flow');$('sent').hidden=true;$('send').hidden=false;$('panel').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'start'})};
 async function copy(value){try{await navigator.clipboard.writeText(value);status('Copiado.')}catch{status('No se pudo copiar automáticamente. Selecciona el texto para copiarlo.')}}
 $('copyLink').onclick=()=>copy(link());$('copySecret').onclick=()=>copy(privateCode());
 $('shareLink').onclick=async()=>{if(navigator.share){try{await navigator.share({title:'Mi buzón de fin de año',text:'Déjame una carta para empezar 2027 ✨',url:link()})}catch(e){if(e.name!=='AbortError')await copy(link())}}else await copy(link())};
@@ -119,7 +133,7 @@ $('saveLetterImage').onclick=()=>{if(currentLetter)downloadExport($('saveLetterI
 $('downloadAllPdf').onclick=()=>{if(ownerData&&!ownerData.locked)downloadExport($('downloadAllPdf'),()=>MidnightExport.pdf(ownerData.letters,recipient()),'mis-cartas-2027.pdf')};
 $('downloadAllImages').onclick=()=>{if(ownerData&&!ownerData.locked)downloadExport($('downloadAllImages'),()=>MidnightExport.zipImages(ownerData.letters,recipient()),'mis-cartas-2027.zip')};
 $('copyDonation').onclick=async()=>{const b=$('copyDonation');try{await navigator.clipboard.writeText('Banco Guayaquil\nPlua Jimenez Luis Ricardo\nCuenta de ahorros: 0055390856\nCI: 0958894834');b.textContent='Datos copiados';setTimeout(()=>b.textContent='Copiar datos bancarios',2000)}catch{b.textContent='Selecciona y copia los datos'}};
-document.querySelectorAll('input[name=model]').forEach(input=>input.addEventListener('change',()=>{const preview=document.querySelector('.e1');for(const model of models)preview.classList.remove('model-'+model);preview.classList.add('model-'+selected('model'))}));
-document.querySelectorAll('input[name=color]').forEach(input=>input.addEventListener('change',()=>{const preview=document.querySelector('.e1');preview.style.setProperty('--env',colorValues[selected('color')]);}));
+
+document.querySelectorAll('input[name=color]').forEach(input=>input.addEventListener('change',()=>{document.querySelectorAll('.model-option>.envelope').forEach(preview=>preview.style.setProperty('--env',colorValues[selected('color')]))}));
 (async()=>{const id=new URLSearchParams(location.search).get('b');const saved=readSaved();try{if(id){boxId=id;if(!ID.test(id))throw Error('Enlace de buzón inválido.');await loadPublic()}else if(saved&&ID.test(saved.id)&&TOKEN.test(saved.token)){boxId=saved.id;token=saved.token;status('Recuperando tu buzón…');await loadOwner()}else show('home')}catch(e){show('home');if(!id&&saved&&ID.test(saved.id||'')&&TOKEN.test(saved.token||'')){$('privateCode').value=saved.id+'.'+saved.token;status('No se pudo recuperar el buzón ahora. Tu código sigue guardado; pulsa Entrar a mi buzón para volver a intentar.')}else status(e.message)}countdown();setInterval(countdown,1000);setInterval(()=>{if(document.hidden||sending)return;const now=Date.now();if(now-lastPoll<(isOwner&&!lastLocked?30000:12000))return;lastPoll=now;if(isOwner)loadOwner().catch(()=>{});else if(document.body.dataset.view==='visitor')loadPublic({animate:true}).catch(()=>{})},12000)})();
 
