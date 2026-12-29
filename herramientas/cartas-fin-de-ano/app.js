@@ -20,6 +20,7 @@ function countdown(){
  const remaining=openAt-Date.now()-offset,sec=Math.max(0,Math.ceil(remaining/1000));
  const n=[Math.floor(sec/86400),Math.floor(sec/3600)%24,Math.floor(sec/60)%60,sec%60];
  ['dd','hh','mm','ss'].forEach((k,i)=>$(k).textContent=String(n[i]).padStart(2,'0'));
+ if(isOwner&&ownerData?.previewUnlocked&&remaining>0){$('date').textContent='Apertura anticipada habilitada para tu buzón. Ya puedes leer y descargar tus cartas.';return}
  if(remaining<=0){$('date').textContent='¡Feliz 2027! Tus cartas ya se pueden abrir.';if(isOwner&&lastLocked&&!loadingOwner)loadOwner().catch(e=>status(e.message))}
 }
 function envelope(color='gold',model='classic'){const e=document.createElement('div');const safe=palette.includes(color)?color:'gold';const shape=models.includes(model)?model:'classic';e.className='envelope '+safe+' model-'+shape;e.style.setProperty('--env',colorValues[safe]);e.append(document.createElement('i'));const b=document.createElement('b');b.textContent='✦';e.append(b);return e}

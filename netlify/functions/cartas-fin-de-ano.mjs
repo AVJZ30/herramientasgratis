@@ -1,6 +1,8 @@
 import {getStore} from '@netlify/blobs';
 import {randomBytes,createHash,timingSafeEqual} from 'node:crypto';
 const OPEN=Date.parse('2027-01-01T05:00:00Z');
+// Owner-authorized early opening of this specific mailbox; all other mailboxes keep the midnight lock.
+const EARLY_OWNER_BOX='e30a499f3444bcb1547ac1e9';
 const THEMES=['noche','aurora','champagne','violeta','fuego','hielo'], COLORS=['gold','rose','blue','green','ivory','violet','coral','mint'];
 const MODELS=['classic','heart','scroll','postcard','star'];
 const ID=/^[a-f0-9]{24}$/, TOKEN=/^[a-f0-9]{48}$/;
@@ -23,13 +25,14 @@ export function createHandler(storeFactory,now=Date.now){
     if(action!=='owner')return fail('Acción desconocida.',404);
     const token=(request.headers.get('authorization')||'').replace(/^Bearer /,'');
     if(!TOKEN.test(token)||!same(hash(token),box.secretHash))return fail('Código privado incorrecto.',401);
-    if(now()<OPEN){
+    const previewUnlocked=id===EARLY_OWNER_BOX&&now()<OPEN;
+    if(now()<OPEN&&!previewUnlocked){
       // The storage key contains only the public decorative model and color; never the message or sender.
       const envelopes=blobs.map(({key})=>{const part=key.split('/').at(-1),[id,model,color]=part.split('-');return {id,model:MODELS.includes(model)?model:'classic',color:COLORS.includes(color)?color:'gold'}});
       return json({...info,locked:true,letters:[],envelopes});
     }
     const letters=(await Promise.all(blobs.map(b=>store.get(b.key,{type:'json'})))).filter(Boolean).sort((a,b)=>a.created-b.created);
-    return json({...info,locked:false,letters});
+    return json({...info,locked:false,letters,previewUnlocked});
    }
    if(request.method!=='POST')return fail('Método no permitido.',405);
    if(request.headers.get('origin')&&request.headers.get('origin')!==url.origin)return fail('Origen no permitido.',403);

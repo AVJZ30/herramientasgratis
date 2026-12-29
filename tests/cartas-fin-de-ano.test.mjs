@@ -20,3 +20,18 @@ test('public send, private ownership, midnight lock and independent messages',as
  assert.equal((await call('public',box.id))[1].letters,undefined);
  assert.equal((await call('send',box.id,{sender:'',message:'',color:'gold'}))[0],400);
 });
+
+
+test('early opening applies only to the authorized mailbox, after authentication',async()=>{
+ const db=new Map();const clock=Date.parse('2026-12-29T15:00:00Z');
+ const store={get:async k=>db.get(k),setJSON:async(k,v)=>db.set(k,v),list:async({prefix})=>({blobs:[...db.keys()].filter(k=>k.startsWith(prefix)).map(key=>({key}))})};
+ const handler=createHandler(()=>store,()=>clock);
+ const call=async(action,id='',body,token)=>{const res=await handler(new Request('https://example.test/api?action='+action+'&id='+id,{method:body?'POST':'GET',headers:{...(token?{authorization:'Bearer '+token}:{})},...(body?{body:JSON.stringify(body)}:{})}));return [res.status,await res.json()]};
+ const [,original]=await call('create','',{name:'Prueba',theme:'noche'});
+ const id='e30a499f3444bcb1547ac1e9';db.set('box/'+id,db.get('box/'+original.id));
+ await call('send',id,{sender:'Ejemplo',message:'Carta ficticia',color:'gold'});
+ const [,pub]=await call('public',id);assert.equal(pub.letters,undefined);assert.equal(pub.previewUnlocked,undefined);
+ assert.equal((await call('owner',id))[0],401);assert.equal((await call('owner',id,undefined,'0'.repeat(48)))[0],401);
+ const [,owner]=await call('owner',id,undefined,original.token);assert.equal(owner.locked,false);assert.equal(owner.previewUnlocked,true);assert.equal(owner.letters[0].message,'Carta ficticia');
+ const [,other]=await call('owner',original.id,undefined,original.token);assert.equal(other.locked,true);assert.deepEqual(other.letters,[]);
+});
