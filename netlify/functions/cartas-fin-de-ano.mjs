@@ -2,6 +2,7 @@ import {getStore} from '@netlify/blobs';
 import {randomBytes,createHash,timingSafeEqual} from 'node:crypto';
 const OPEN=Date.parse('2027-01-01T05:00:00Z');
 const THEMES=['noche','aurora','champagne','violeta','fuego','hielo'], COLORS=['gold','rose','blue','green','ivory','violet','coral','mint'];
+const MODELS=['classic','heart','scroll','postcard','star'];
 const ID=/^[a-f0-9]{24}$/, TOKEN=/^[a-f0-9]{48}$/;
 const hash=v=>createHash('sha256').update(v).digest('hex');
 const clean=(v,max)=>typeof v==='string'?v.trim().slice(0,max):'';
@@ -22,7 +23,11 @@ export function createHandler(storeFactory,now=Date.now){
     if(action!=='owner')return fail('Acción desconocida.',404);
     const token=(request.headers.get('authorization')||'').replace(/^Bearer /,'');
     if(!TOKEN.test(token)||!same(hash(token),box.secretHash))return fail('Código privado incorrecto.',401);
-    if(now()<OPEN)return json({...info,locked:true,letters:[]});
+    if(now()<OPEN){
+      // The storage key contains only the public decorative model and color; never the message or sender.
+      const envelopes=blobs.map(({key})=>{const part=key.split('/').at(-1),[id,model,color]=part.split('-');return {id,model:MODELS.includes(model)?model:'classic',color:COLORS.includes(color)?color:'gold'}});
+      return json({...info,locked:true,letters:[],envelopes});
+    }
     const letters=(await Promise.all(blobs.map(b=>store.get(b.key,{type:'json'})))).filter(Boolean).sort((a,b)=>a.created-b.created);
     return json({...info,locked:false,letters});
    }
@@ -41,13 +46,13 @@ export function createHandler(storeFactory,now=Date.now){
    if(action==='send'){
     if(!ID.test(id))return fail('Buzón no encontrado.',404);
     const box=await store.get('box/'+id,{type:'json'});if(!box)return fail('Buzón no encontrado.',404);
-    const message=clean(body.message,2000),sender=body.anonymous===true?'Anónimo':clean(body.sender,50),color=body.color;
-    if(!sender||!message||!COLORS.includes(color))return fail('Completa el nombre, la carta y el color.');
+    const message=clean(body.message,2000),sender=body.anonymous===true?'Anónimo':clean(body.sender,50),color=body.color,model=body.model===undefined?'classic':body.model;
+    if(!sender||!message||!COLORS.includes(color)||!MODELS.includes(model))return fail('Completa el nombre, la carta y el color.');
     // One blob per envelope prevents concurrent senders from overwriting one another.
     const {blobs}=await store.list({prefix:'letter/'+id+'/'});
     if(blobs.length>=200)return fail('Este buzón está lleno.',409);
     const letterId=randomBytes(12).toString('hex');
-    await store.setJSON('letter/'+id+'/'+letterId,{id:letterId,sender,message,color,created:now()});
+    await store.setJSON('letter/'+id+'/'+letterId+'-'+model+'-'+color,{id:letterId,sender,message,color,model,created:now()});
     return json({ok:true},201);
    }
    return fail('Acción desconocida.',404);
