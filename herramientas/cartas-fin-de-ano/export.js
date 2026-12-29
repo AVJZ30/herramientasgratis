@@ -47,6 +47,7 @@
   lines.forEach((line,i)=>ctx.fillText(line,M+20,TOP+35+i*LINE));
   ctx.textAlign='center';ctx.font='24px Georgia, serif';ctx.fillStyle=accent;ctx.fillText('✦  Las palabras quedan.  ✦',W/2,height-112);
   ctx.font='16px system-ui,sans-serif';ctx.fillStyle='#8a7a67';ctx.fillText(pages>1?'Página '+page+' de '+pages:'Un recuerdo para el nuevo año',W/2,height-82);
+  ctx.font='17px system-ui,sans-serif';ctx.fillStyle='#776a62';ctx.fillText('Esta herramienta fue hecha por AVJ COMUNITY.',W/2,height-23);
   return c
  }
  async function imageBlob(canvas,type='image/png',quality){const b=await new Promise(r=>canvas.toBlob(r,type,quality));canvas.width=1;canvas.height=1;if(!b)throw Error('No se pudo generar la imagen.');return b}
@@ -60,10 +61,10 @@
    for(let i=0;i<num;i++){const c=draw(letter,recipient,lines.slice(i*MAX,(i+1)*MAX),i+1,num);const image=new Uint8Array(await(await imageBlob(c,'image/jpeg',.86)).arrayBuffer());pages.push(image);await new Promise(r=>setTimeout(r,0))}
   }
   if(!pages.length)throw Error('No tienes cartas para descargar.');
-  add(1,['<< /Type /Catalog /Pages 2 0 R >>']);const ids=pages.map((_,i)=>3+i*3);
+  add(1,['<< /Type /Catalog /Pages 2 0 R >>']);const ids=pages.map((_,i)=>3+i*4);
   add(2,['<< /Type /Pages /Count '+ids.length+' /Kids [ '+ids.map(id=>id+' 0 R').join(' ')+' ] >>']);
-  for(let i=0;i<pages.length;i++){const base=ids[i],im=pages[i],ops=bytes('q\n595.28 0 0 841.89 0 0 cm\n/Im0 Do\nQ\n');add(base,['<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /Im0 '+(base+1)+' 0 R >> >> /Contents '+(base+2)+' 0 R >>']);add(base+1,['<< /Type /XObject /Subtype /Image /Width '+W+' /Height '+H+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+im.length+' >>\nstream\n',im,'\nendstream']);add(base+2,['<< /Length '+ops.length+' >>\nstream\n',ops,'endstream'])}
-  obj=2+pages.length*3;const start=pos;append('xref\n0 '+(obj+1)+'\n0000000000 65535 f \n');for(let i=1;i<=obj;i++)append(String(offsets[i]).padStart(10,'0')+' 00000 n \n');append('trailer\n<< /Size '+(obj+1)+' /Root 1 0 R >>\nstartxref\n'+start+'\n%%EOF\n');
+  for(let i=0;i<pages.length;i++){const base=ids[i],im=pages[i],ops=bytes('q\n595.28 0 0 841.89 0 0 cm\n/Im0 Do\nQ\n');add(base,['<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /Im0 '+(base+1)+' 0 R >> >> /Contents '+(base+2)+' 0 R /Annots [ '+(base+3)+' 0 R ] >>']);add(base+1,['<< /Type /XObject /Subtype /Image /Width '+W+' /Height '+H+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+im.length+' >>\nstream\n',im,'\nendstream']);add(base+2,['<< /Length '+ops.length+' >>\nstream\n',ops,'endstream']);add(base+3,['<< /Type /Annot /Subtype /Link /Rect [185 5 410 20] /Border [0 0 0] /A << /S /URI /URI (https://avjcomunity.com/) >> >>'])}
+  obj=2+pages.length*4;const start=pos;append('xref\n0 '+(obj+1)+'\n0000000000 65535 f \n');for(let i=1;i<=obj;i++)append(String(offsets[i]).padStart(10,'0')+' 00000 n \n');append('trailer\n<< /Size '+(obj+1)+' /Root 1 0 R >>\nstartxref\n'+start+'\n%%EOF\n');
   return new Blob(chunks,{type:'application/pdf'})
  }
  function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)}
