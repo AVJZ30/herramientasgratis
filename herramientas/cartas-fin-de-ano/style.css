@@ -79,3 +79,10 @@ body[data-unlocked=true] .mailbox{animation:none;transform:translateY(-15px) rot
 .reading-position{color:#725e59;font-size:13px;text-align:center;margin:18px 0 8px}
 .reading-nav{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.reading-nav .primary,.reading-nav .secondary{flex:1;margin:0;min-width:110px;text-align:center}.reading-nav .primary{background:#4c3c4b;color:#fff9ed;border-color:#4c3c4b}
 @media(max-width:400px){.reading-nav .primary,.reading-nav .secondary{min-width:100%}}
+
+/* Wait for the initial route/session data before showing the mailbox or landing page. */
+body[data-booting] main,body[data-booting] footer{visibility:hidden}
+.boot-screen{display:none;position:fixed;inset:84px 0 0;z-index:5;align-content:center;justify-items:center;gap:13px;color:var(--muted);font-size:14px;pointer-events:none}
+body[data-booting] .boot-screen{display:grid;animation:boot-appear .2s .18s both}
+.boot-spinner{width:27px;height:27px;border:2px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:boot-spin .8s linear infinite}
+@keyframes boot-spin{to{transform:rotate(360deg)}}@keyframes boot-appear{from{opacity:0}to{opacity:1}}

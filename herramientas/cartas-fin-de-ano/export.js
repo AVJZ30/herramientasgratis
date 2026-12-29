@@ -47,7 +47,11 @@
   lines.forEach((line,i)=>ctx.fillText(line,M+20,TOP+35+i*LINE));
   ctx.textAlign='center';ctx.font='24px Georgia, serif';ctx.fillStyle=accent;ctx.fillText('✦  Las palabras quedan.  ✦',W/2,height-112);
   ctx.font='16px system-ui,sans-serif';ctx.fillStyle='#8a7a67';ctx.fillText(pages>1?'Página '+page+' de '+pages:'Un recuerdo para el nuevo año',W/2,height-82);
-  ctx.font='17px system-ui,sans-serif';ctx.fillStyle='#776a62';ctx.fillText('Esta herramienta fue hecha por AVJ COMUNITY.',W/2,height-23);
+  const credit='Esta herramienta fue hecha por ',brand='AVJ COMUNITY.';
+  ctx.textAlign='left';ctx.font='17px system-ui,sans-serif';const creditWidth=ctx.measureText(credit).width;
+  ctx.font='bold 17px system-ui,sans-serif';const brandWidth=ctx.measureText(brand).width;const left=(W-creditWidth-brandWidth)/2;
+  ctx.font='17px system-ui,sans-serif';ctx.fillStyle='#776a62';ctx.fillText(credit,left,height-23);
+  ctx.font='bold 17px system-ui,sans-serif';ctx.fillStyle='#7945ac';ctx.fillText(brand,left+creditWidth,height-23);
   return c
  }
  async function imageBlob(canvas,type='image/png',quality){const b=await new Promise(r=>canvas.toBlob(r,type,quality));canvas.width=1;canvas.height=1;if(!b)throw Error('No se pudo generar la imagen.');return b}
