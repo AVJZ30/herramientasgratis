@@ -50,7 +50,6 @@
   return c
  }
  async function imageBlob(canvas,type='image/png',quality){const b=await new Promise(r=>canvas.toBlob(r,type,quality));canvas.width=1;canvas.height=1;if(!b)throw Error('No se pudo generar la imagen.');return b}
- async function png(letter,recipient){const lines=layout(letter);return imageBlob(draw(letter,recipient,lines,1,1,Math.max(H,TOP+lines.length*LINE+220)))}
  async function pdf(letters,recipient){
   const chunks=[bytes('%PDF-1.4\n% Midnight 2027\n')],offsets=[0];let pos=chunks[0].length,obj=0;
   const append=x=>{const b=typeof x==='string'?bytes(x):x;chunks.push(b);pos+=b.length};
@@ -67,24 +66,6 @@
   obj=2+pages.length*3;const start=pos;append('xref\n0 '+(obj+1)+'\n0000000000 65535 f \n');for(let i=1;i<=obj;i++)append(String(offsets[i]).padStart(10,'0')+' 00000 n \n');append('trailer\n<< /Size '+(obj+1)+' /Root 1 0 R >>\nstartxref\n'+start+'\n%%EOF\n');
   return new Blob(chunks,{type:'application/pdf'})
  }
- // Compose a single keepsake image. Large collections use one SVG image with
- // embedded full-resolution cards rather than shrinking messages into unreadable pixels.
- async function allImage(letters,recipient){
-  const pages=[];for(const letter of letters){const lines=layout(letter),num=Math.ceil(lines.length/MAX);for(let i=0;i<num;i++)pages.push({letter,lines:lines.slice(i*MAX,(i+1)*MAX),page:i+1,pages:num})}
-  if(!pages.length)throw Error('No tienes cartas para descargar.');
-  const cols=Math.min(7,Math.max(1,Math.round(Math.sqrt(pages.length*H/W)))),rows=Math.ceil(pages.length/cols),gap=32;
-  const width=cols*W+(cols+1)*gap,height=rows*H+(rows+1)*gap;
-  const scale=Math.min(1,4096/width,4096/height,Math.sqrt(12000000/(width*height)));
-  const position=i=>[gap+(i%cols)*(W+gap),gap+Math.floor(i/cols)*(H+gap)];
-  if(scale>=.56){
-   const c=canvas(Math.floor(width*scale),Math.floor(height*scale)),ctx=c.getContext('2d');ctx.scale(scale,scale);ctx.fillStyle='#252035';ctx.fillRect(0,0,width,height);
-   for(let i=0;i<pages.length;i++){const p=pages[i],card=draw(p.letter,recipient,p.lines,p.page,p.pages),[x,y]=position(i);ctx.drawImage(card,x,y,W,H);card.width=1;card.height=1;await new Promise(r=>setTimeout(r,0))}
-   return imageBlob(c)
-  }
-  const parts=[`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="100%" height="100%" fill="#252035"/>`];
-  for(let i=0;i<pages.length;i++){const p=pages[i],card=draw(p.letter,recipient,p.lines,p.page,p.pages),[x,y]=position(i),url=card.toDataURL('image/jpeg',.90);card.width=1;card.height=1;parts.push(`<image x="${x}" y="${y}" width="${W}" height="${H}" href="${url}"/>`);await new Promise(r=>setTimeout(r,0))}
-  parts.push('</svg>');return new Blob(parts,{type:'image/svg+xml'})
- }
  function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)}
- window.MidnightExport={png,pdf,allImage,download};
+ window.MidnightExport={pdf,download};
 })();

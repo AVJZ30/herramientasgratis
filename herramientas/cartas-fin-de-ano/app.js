@@ -69,7 +69,7 @@ function openLetter(letter){
  const stage=$('letterDialog').querySelector('.opening-stage'),env=stage.querySelector('.opening-envelope'),paper=stage.querySelector('.paper-letter');
  const model=models.includes(letter.model)?letter.model:'classic',color=colorValues[letter.color]||colorValues.gold;
  env.style.setProperty('--env',color);env.dataset.model=model;env.querySelector('.opening-seal').textContent=({heart:'♥',star:'★',postcard:'✧'})[model]||'✦';
- paper.dataset.model=model;paper.style.setProperty('--letter-accent',color);$('readingModel').replaceChildren(envelope(letter.color,model));
+ paper.dataset.model=model;paper.style.setProperty('--letter-accent',color);
  updateReadingNav();stage.classList.remove('animate');if(!$('letterDialog').open)$('letterDialog').showModal();paper.scrollTop=0;$('letterDialog').scrollTop=0;void stage.offsetWidth;stage.classList.add('animate')
 }
 function updateReadingNav(){
@@ -138,10 +138,9 @@ $('refresh').onclick=()=>loadOwner().catch(e=>status(e.message));
 $('logout').onclick=()=>{if(!confirm('¿Cerrar sesión en este dispositivo? Tus cartas no se borrarán. Necesitarás el código privado para volver.'))return;try{localStorage.removeItem(STORE)}catch{}location.href=location.pathname};
 $('closeLetter').onclick=()=>$('letterDialog').close();$('readPrevious').onclick=()=>moveReading(-1);$('readNext').onclick=()=>moveReading(1);
 let exporting=false;
-async function downloadExport(button,fn,name){if(exporting)return;exporting=true;const previous=button.textContent;button.disabled=true;button.textContent='Preparando…';try{const b=await fn();MidnightExport.download(b,b.type==='image/svg+xml'?name.replace(/\.png$/,'.svg'):name);status('Archivo preparado.')}catch(e){status(e.message||'No pudimos crear el archivo.');if($('letterDialog').open)alert(e.message||'No pudimos crear el archivo.')}finally{button.textContent=previous;button.disabled=false;exporting=false}}
+async function downloadExport(button,fn,name){if(exporting)return;exporting=true;const previous=button.textContent;button.disabled=true;button.textContent='Preparando…';try{const b=await fn();MidnightExport.download(b,name);status('Archivo preparado.')}catch(e){status(e.message||'No pudimos crear el archivo.');if($('letterDialog').open)alert(e.message||'No pudimos crear el archivo.')}finally{button.textContent=previous;button.disabled=false;exporting=false}}
 const recipient=()=>ownerData?.name||'Ti';
 $('downloadAllPdf').onclick=()=>{if(ownerData&&!ownerData.locked)downloadExport($('downloadAllPdf'),()=>MidnightExport.pdf(ownerData.letters,recipient()),'mis-cartas-2027.pdf')};
-$('downloadAllImages').onclick=()=>{if(ownerData&&!ownerData.locked)downloadExport($('downloadAllImages'),()=>MidnightExport.allImage(ownerData.letters,recipient()),'mis-cartas-2027.png')};
 $('copyDonation').onclick=async()=>{const b=$('copyDonation');try{await navigator.clipboard.writeText('Banco Guayaquil\nPlua Jimenez Luis Ricardo\nCuenta de ahorros: 0055390856\nCI: 0958894834');b.textContent='Datos copiados';setTimeout(()=>b.textContent='Copiar datos bancarios',2000)}catch{b.textContent='Selecciona y copia los datos'}};
 
 document.querySelectorAll('input[name=color]').forEach(input=>input.addEventListener('change',()=>{document.querySelectorAll('.model-option>.envelope').forEach(preview=>preview.style.setProperty('--env',colorValues[selected('color')]))}));

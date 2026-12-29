@@ -74,7 +74,6 @@ body[data-unlocked=true] .mailbox{animation:none;transform:translateY(-15px) rot
 .opening-envelope[data-model=postcard] .opening-back{border:4px solid #fff7}
 .opening-envelope[data-model=postcard] .opening-pocket{background:linear-gradient(90deg,transparent 47%,#fff6 48% 49%,transparent 50%),repeating-linear-gradient(0deg,transparent 0 16px,#fff3 17px 18px),var(--env);clip-path:none}
 .paper-letter{border:2px solid var(--letter-accent,#ecc680)}
-.reading-model{width:64px;margin:0 auto 14px}.reading-model .envelope{width:100%;margin:0 auto;pointer-events:none}
 .paper-letter[data-model=scroll]{border-radius:16px 5px;background:linear-gradient(90deg,#ddc9a4,#fff7e8 8%,#fff7e8 92%,#ddc9a4)}
 .paper-letter[data-model=postcard]{border-style:double;border-width:5px}
 .reading-position{color:#725e59;font-size:13px;text-align:center;margin:18px 0 8px}
