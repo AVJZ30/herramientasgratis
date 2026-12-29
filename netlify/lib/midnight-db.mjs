@@ -1,9 +1,13 @@
 // Server-only bridge to AVJ WEB. Never place the API key in client code.
 const ENDPOINT='https://yxurpqmsvqovtbkjxsjx.supabase.co/rest/v1/avj_midnight_records';
 const PREFIXES=['box/','letter/'];
-export function database(key=process.env.MIDNIGHT_SUPABASE_KEY,fetcher=fetch){
- if(!key)return null;
- const headers={apikey:key,...(key.startsWith('eyJ')?{Authorization:'Bearer '+key}:{})};
+// Public project key identifies the API; the private Netlify token grants only
+// SELECT/INSERT on the midnight table through its dedicated RLS policies.
+const PUBLIC_KEY="sb_publishable_vmZdZPIW2N2vt8VNz5B3Gw__ThzbuD7";
+export function database(key=process.env.MIDNIGHT_SUPABASE_KEY,fetcher=fetch,scoped=process.env.MIDNIGHT_DB_TOKEN){
+ if(!key&&!scoped)return null;
+ const apiKey=scoped?PUBLIC_KEY:key;
+ const headers={apikey:apiKey,...(scoped?{'x-midnight-key':scoped}:apiKey.startsWith('eyJ')?{Authorization:'Bearer '+apiKey}:{})};
  async function request(params,options={}){
   const url=new URL(ENDPOINT);for(const [k,v] of Object.entries(params||{}))url.searchParams.set(k,v);
   const res=await fetcher(url,{...options,headers:{...headers,...options.headers},signal:AbortSignal.timeout(8000)});
